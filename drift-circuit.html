@@ -1,0 +1,3755 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>SHIFT / CTRL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #e8edf2;
+      --dim: #88939f;
+      --red: #ff3b30;
+      --cyan: #32e6e2;
+      --panel: rgba(8, 11, 14, 0.78);
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #101417;
+      color: var(--ink);
+      font-family: "Noto Sans KR", sans-serif;
+      user-select: none;
+      touch-action: none;
+    }
+
+    #game, #game canvas { display: block; width: 100%; height: 100%; }
+    #game { position: fixed; inset: 0; }
+
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 22px 26px 52px;
+      background: linear-gradient(180deg, rgba(0,0,0,.7), transparent);
+    }
+
+    .brand {
+      font-family: "Black Han Sans", sans-serif;
+      font-size: clamp(1.45rem, 3.4vw, 2.15rem);
+      font-weight: 400;
+      line-height: .88;
+      letter-spacing: .03em;
+      color: #fff;
+      text-shadow: 0 0 24px rgba(255,255,255,.18);
+    }
+
+    .brand small {
+      display: block;
+      margin-top: 9px;
+      color: var(--red);
+      font: 800 .56rem/1 "JetBrains Mono", monospace;
+      letter-spacing: .34em;
+    }
+
+    .race-data {
+      display: flex;
+      gap: 9px;
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    .data-box {
+      min-width: 94px;
+      padding: 9px 12px 8px;
+      border-top: 2px solid rgba(255,255,255,.68);
+      background: rgba(0,0,0,.32);
+      backdrop-filter: blur(8px);
+    }
+
+    .data-box span {
+      display: block;
+      margin-bottom: 3px;
+      color: var(--dim);
+      font-size: .58rem;
+      letter-spacing: .18em;
+    }
+
+    .data-box strong { font-size: .95rem; color: #fff; }
+
+    .speed {
+      position: absolute;
+      right: 26px;
+      bottom: 26px;
+      width: 210px;
+      text-align: right;
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    .speed-number {
+      font-size: clamp(3.7rem, 10vw, 6.2rem);
+      font-weight: 800;
+      line-height: .78;
+      letter-spacing: -.1em;
+      color: #fff;
+      text-shadow: 0 4px 30px rgba(0,0,0,.7);
+    }
+
+    .speed-unit {
+      margin: 8px 2px 15px 0;
+      color: var(--dim);
+      font-size: .67rem;
+      font-weight: 700;
+      letter-spacing: .3em;
+    }
+
+    .boost-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      color: #d7e1e8;
+      font-size: .62rem;
+      font-weight: 800;
+      letter-spacing: .16em;
+    }
+
+    .boost-track {
+      height: 8px;
+      padding: 2px;
+      border: 1px solid rgba(255,255,255,.28);
+      background: rgba(0,0,0,.6);
+      transform: skewX(-18deg);
+    }
+
+    .boost-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #159c9a, var(--cyan), #fff);
+      box-shadow: 0 0 14px rgba(50,230,226,.7);
+      transition: width .05s linear;
+    }
+
+    .drift-callout {
+      position: absolute;
+      left: 50%;
+      bottom: 26px;
+      transform: translateX(-50%) skewX(-8deg);
+      padding: 8px 17px;
+      border-left: 3px solid var(--red);
+      background: var(--panel);
+      font: 800 .72rem/1.2 "JetBrains Mono", monospace;
+      letter-spacing: .14em;
+      opacity: 0;
+      transition: opacity .15s;
+    }
+
+    .drift-callout.on {
+      opacity: 1;
+      animation: pulse .38s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulse {
+      to { color: #fff; text-shadow: 0 0 12px rgba(255,59,48,.9); }
+    }
+
+    .message {
+      position: absolute;
+      top: 47%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(90vw, 650px);
+      text-align: center;
+      opacity: 0;
+      transition: opacity .18s, transform .18s;
+    }
+
+    .message.on {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1.04);
+    }
+
+    .message h2 {
+      font-family: "Black Han Sans", sans-serif;
+      font-size: clamp(3rem, 12vw, 7.5rem);
+      font-weight: 400;
+      line-height: .9;
+      color: #fff;
+      text-shadow: 4px 4px 0 var(--red), 0 0 40px rgba(0,0,0,.8);
+    }
+
+    .message p {
+      margin-top: 12px;
+      font: 700 .86rem/1.4 "JetBrains Mono", monospace;
+      letter-spacing: .08em;
+      color: #c8d0d7;
+    }
+
+    .controls {
+      position: absolute;
+      left: 26px;
+      bottom: 26px;
+      color: rgba(255,255,255,.62);
+      font: 700 .64rem/1.9 "JetBrains Mono", monospace;
+      letter-spacing: .04em;
+    }
+
+    kbd {
+      display: inline-block;
+      min-width: 28px;
+      margin-right: 4px;
+      padding: 2px 6px;
+      border: 1px solid rgba(255,255,255,.28);
+      border-bottom-width: 3px;
+      border-radius: 4px;
+      background: rgba(0,0,0,.46);
+      color: #fff;
+      text-align: center;
+      font: inherit;
+    }
+
+    .menu {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background:
+        linear-gradient(90deg, rgba(5,7,9,.95), rgba(5,7,9,.64)),
+        repeating-linear-gradient(-45deg, transparent 0 20px, rgba(255,255,255,.025) 20px 21px);
+    }
+
+    .menu.hidden { display: none; }
+
+    .menu-card {
+      width: min(560px, 100%);
+      padding: 36px;
+      border-left: 5px solid var(--red);
+      background: rgba(17,22,26,.92);
+      box-shadow: 0 30px 90px rgba(0,0,0,.55);
+    }
+
+    .eyebrow {
+      margin-bottom: 10px;
+      color: var(--red);
+      font: 800 .65rem/1 "JetBrains Mono", monospace;
+      letter-spacing: .32em;
+    }
+
+    .menu h1 {
+      font-family: "Black Han Sans", sans-serif;
+      font-size: clamp(3.2rem, 12vw, 6rem);
+      font-weight: 400;
+      line-height: .82;
+      letter-spacing: -.03em;
+    }
+
+    .menu h1 em { color: var(--red); font-style: normal; }
+
+    .menu-copy {
+      margin: 22px 0 25px;
+      color: #9ea8b0;
+      line-height: 1.7;
+      font-size: .9rem;
+    }
+
+    .key-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 25px;
+    }
+
+    .key-row {
+      padding: 11px 12px;
+      background: rgba(255,255,255,.045);
+      color: #aab3ba;
+      font: 700 .72rem/1.3 "JetBrains Mono", monospace;
+    }
+
+    .key-row b { color: #fff; }
+
+    .start {
+      width: 100%;
+      padding: 15px 18px;
+      border: 0;
+      background: var(--red);
+      color: #fff;
+      cursor: pointer;
+      font: 900 1rem/1 "Noto Sans KR", sans-serif;
+      letter-spacing: .08em;
+      box-shadow: 0 8px 30px rgba(255,59,48,.27);
+      transition: transform .12s, filter .12s;
+    }
+
+    .start:hover { transform: translateY(-2px); filter: brightness(1.1); }
+    .back { display: block; margin-top: 15px; color: #7f8b95; text-align: center; text-decoration: none; font-size: .76rem; }
+    .back:hover { color: #fff; }
+
+    @media (max-width: 650px) {
+      .top-bar { padding: 14px; }
+      .race-data { gap: 4px; }
+      .data-box { min-width: 74px; padding: 7px; }
+      .data-box:first-child { display: none; }
+      .controls { display: none; }
+      .speed { right: 15px; bottom: 17px; width: 165px; }
+      .drift-callout { left: 15px; bottom: 20px; transform: skewX(-8deg); }
+      .menu-card { padding: 27px 23px; }
+      .key-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+
+  <div class="hud">
+    <div class="top-bar">
+      <div class="brand">SHIFT / CTRL<small>OPEN TEST FIELD</small></div>
+      <div class="race-data">
+        <div class="data-box"><span>CURRENT</span><strong id="time">00:00.000</strong></div>
+        <div class="data-box"><span>BEST LAP</span><strong id="best">--:--.---</strong></div>
+        <div class="data-box"><span>MODE</span><strong>FREE DRIVE</strong></div>
+      </div>
+    </div>
+
+    <div class="speed">
+      <div class="speed-number" id="speed">0</div>
+      <div class="speed-unit">KM / H</div>
+      <div class="boost-label"><span>DRIFT CHARGE</span><span id="boost-value">0% · BOOST 0/2</span></div>
+      <div class="boost-track"><div class="boost-fill" id="boost-fill"></div></div>
+    </div>
+
+    <div class="drift-callout" id="drift-callout">SHIFT · DRIFTING</div>
+    <div class="message" id="message"><h2 id="message-title">3</h2><p id="message-sub"></p></div>
+
+    <div class="controls">
+      <div><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 주행</div>
+      <div><kbd>SHIFT</kbd> 진입 · 반대키 길게 탈출 · Shift+반대키 반대드리프트 · <kbd>CTRL</kbd> 부스트</div>
+    </div>
+  </div>
+
+  <div class="menu" id="menu">
+    <div class="menu-card">
+      <div class="eyebrow">ONE CAR. ONE CIRCUIT.</div>
+      <h1>SHIFT<em>/</em><br>CTRL</h1>
+      <p class="menu-copy">감속 없는 넓은 평지에서 자유롭게 달려보세요.<br>드리프트로 부스트를 모아 원하는 순간에 사용할 수 있습니다.</p>
+      <div class="key-grid">
+        <div class="key-row"><b>방향키</b><br>가속 · 브레이크 · 조향</div>
+        <div class="key-row"><b>SHIFT</b><br>드리프트 상태 진입</div>
+        <div class="key-row"><b>반대키 길게</b><br>드리프트 탈출</div>
+        <div class="key-row"><b>SHIFT + 반대키</b><br>반대 드리프트</div>
+        <div class="key-row"><b>드리프트 해제 → ↑</b><br>순간부스터</div>
+        <div class="key-row"><b>CTRL</b><br>게이지를 소모해 부스트</div>
+        <div class="key-row"><b>R</b><br>트랙 위로 차량 리셋</div>
+      </div>
+      <button class="start" id="start">타임어택 시작</button>
+      <a class="back" href="index.html">← 게임 목록으로</a>
+    </div>
+  </div>
+
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+
+    const container = document.getElementById("game");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xc8d8e8);
+    scene.fog = new THREE.Fog(0xc8d8e8, 280, 1400);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const camera = new THREE.PerspectiveCamera(60, 1, .2, 1000);
+    const clock = new THREE.Clock();
+    const world = new THREE.Group();
+    scene.add(world);
+
+    const SKID_SEGMENTS = 1800;
+    const SKID_HALF_WIDTH = 0.34;
+    let skidGeometry = null;
+    let skidPositions = null;
+    let skidCursor = 0;
+    let skidPrevLeft = null;
+    let skidPrevRight = null;
+
+    const TRACK = {
+      half: 420,   // 센터라인까지 거리 (긴 직선)
+      road: 72,    // 노면 폭
+      corner: 110, // 코너 센터라인 반경 (둥근 모서리)
+      get outer() { return this.half + this.road * 0.5; },
+      get inner() { return this.half - this.road * 0.5; },
+      get cornerOuter() { return this.corner + this.road * 0.5; },
+      get cornerInner() {
+        return Math.max(12, this.corner - this.road * 0.5);
+      },
+      get straight() { return this.half - this.corner; }
+    };
+    const trackColliders = []; // { minX, maxX, minZ, maxZ }
+    const TOTAL_LAPS = 3;
+    const keys = {};
+    let started = false;
+    let active = false;
+    let finished = false;
+    let raceStart = 0;
+    let lapStart = 0;
+    let bestLap = Infinity;
+    let currentLap = 1;
+    let checkpoint = 0;
+    let messageTimer = 0;
+
+    // ── X-Engine (KartRider) Inspector / Config ─────────────────────────────
+    const XEngine = {
+      // X-Engine physics (pre-arcade restore)
+      baseTopSpeed: 180,
+      engineAccel: 140,
+      momentBoostAccel: 160,
+      momentTopSpeed: 210,
+      boostLaunchImpulse: 3,
+      lateralGripFull: 90,
+      lateralGripDrift: 1.85,
+      yawGrip: 1.35,
+      yawDrift: 2.05,
+      baseTurnSpeed: 90,
+      minSpeedToTurn: 5,
+      // 속도별 조향 (저속 → 고속)
+      steerAtLowSpeed: 1.28,
+      steerAtHighSpeed: 0.68,
+      driftSteerAtLowSpeed: 2.2,
+      driftSteerAtHighSpeed: 1.25,
+      // 끌기 유지용(키 뗌) — 고속에서 약함
+      boostDriftSteerAtLowSpeed: 1.55,
+      boostDriftSteerAtHighSpeed: 0.82,
+      // Shift 홀드 + 조향 시 고속 꺾임
+      activeDriftSteerAtLowSpeed: 2.45,
+      activeDriftSteerAtHighSpeed: 1.95,
+      activeBoostDriftSteerAtLowSpeed: 2.15,
+      activeBoostDriftSteerAtHighSpeed: 1.72,
+      corneringDrag: 0.05,
+      linearDrag: 0.15,
+      angularDrag: 2.0,
+      minDriftSpeed: 5,
+      minDriftTurnRatio: 0.6,
+      lowSpeedDriftDrag: 0.02,
+      lowSpeedDriftThrust: 22,
+      driftEscapeBoost: 30,
+      escapeForceDuration: 0.12,
+      tractionLerpTime: 0.1,
+      escapeAngularDamping: 10,
+      escapeAlignTime: 0.1,
+      driftTraction: 0.35,
+      gripTraction: 0.95,
+      snapSpeed: 0.1,
+      downforceForce: 50,
+      counterSteerSensitivity: 1.8,
+      shortDriftTime: 0.18,
+      shortDriftGripScale: 2.4,
+      shortDriftDragScale: 0.22,
+      steerSmoothBoost: 0.045,
+      steerSmoothNormal: 0.08,
+      steerSetbackDamp: 0.12,
+      gripRecoveryTime: 0.15,
+      driftExitDuration: 0.15,
+      tokTokiAccel: 18,
+      driftAngleMin: 15,
+      driftAngleMax: 40,
+      // 부스터 드리프트 각도별: 가속 피크 → 감속 구간
+      boostDriftAccelPeak: 14,     // 최적 각도 근처 추가 가속
+      boostDriftDecelStart: 36,    // 이 각도부터 감속 전환
+      boostDriftDecelMax: 0.95,    // 깊은 각도 최대 감속률
+      boostDriftDragScale: 0.55,
+      boostAccelerationRate: 1.5,
+      timeToMaxBoostSpeed: 0.4,
+      gravity: 38,
+      groundY: 0,
+      // Dual booster KEEP
+      totalBoostDuration: 3.0,
+      dualBoostTriggerTime: 0.9,
+      boost1TopSpeed: 240,
+      dualBoostTopSpeed: 285,
+      dualImpulse: 15,
+      gaugeBaseRate: 18,
+      gaugeSpeedRate: 28,
+      gaugeSlipRate: 55
+    };
+
+
+    const VehicleState = {
+      Grip: "Grip",
+      Drift: "Drift",
+      Boost_Phase1: "Boost_Phase1",
+      Boost_Phase2_Dual: "Boost_Phase2_Dual"
+    };
+
+    const car = {
+      x: 0, z: TRACK.half, angle: Math.PI / 2,
+      vx: 0, vz: 0, speed: 0,
+      boost: 0, boostStock: 0, boostTimer: 0,
+      boostElapsed: 0, boostLaunchTimer: 0,
+      boostSpeedRamp: 0, boostEntrySpeed: 0,
+      boostPhase: null,
+      driveState: VehicleState.Grip,
+      vehicleState: VehicleState.Grip,
+      auxBoostTriggered: false, auxBoostActive: false,
+      auxBoostPower: 0, dualArmed: true,
+      boosting: false, drifting: false, driftMode: false,
+      driftSteer: 0, driftTime: 0, driftPhase: "normal", driftPhaseTime: 0,
+      driftCharge: 0, exitThrust: 0,
+      driftKickTimer: 0, counterSteerTime: 0, overDriftTime: 0,
+      straightExitTime: 0, recoveryTimer: 0, gripBlend: 1,
+      snapTimer: 0, snapTargetAngle: 0, isShortDrift: false,
+      slipTimer: 0,
+      exitStartYawRate: 0, exitStartLateralGrip: 1.85,
+      exitAlignVel: 0, traction: 0.95,
+      escapeBoostTimer: 0, escapeBoostBudget: 0, escapeBoostRate: 0,
+      y: 0, vy: 0, isGrounded: true, pitch: 0, roll: 0,
+      yawRate: 0, yawAccel: 0, steeringInput: 0, steerVel: 0,
+      tokTokiActive: false,
+      tokTapQueued: 0, tokCooldown: 0, tokPulse: 0,
+      momentBoostReady: 0, momentBoostTimer: 0,
+      steerVisual: 0, mesh: null, flames: [], wheels: []
+    };
+
+    // ── Visual & VFX Controller Inspector ───────────────────────────────────
+    const VisualConfig = {
+      leanAngle: 5,
+      dualBoostAnimateSpeed: 0.15,
+      // Cinemachine Virtual Camera 스타일 (초기값)
+      followOffset: { x: 0, y: 3.1, z: -4.6 },
+      trackedObjectOffset: { x: 0, y: 1.05, z: 0.6 },
+      normalFOV: 60,
+      boostFOV: 75,
+      fovChangeSpeed: 5,
+      cameraFollowDamping: 8,
+      cameraLookDamping: 10
+    };
+
+    const boostFx = {
+      time: 0, level: 0, target: 0, flash: 0,
+      rings: [], ringCursor: 0, ringTimer: 0,
+      underglow: null, light: null,
+      auxPods: [], auxDeploy: 0
+    };
+
+    // ParticleSystem / Trail / Viper Dual Flap 연동 슬롯
+    const kartVisual = {
+      bodyRoot: null,
+      wings: [],
+      cowls: [],
+      thrusters: [],
+      sideSkirts: [],
+      flaps: [],
+      ringThrusters: [],
+      boostP1Fx: [],
+      boostP2Fx: [],
+      boostTrail: null,
+      driftSparkFx: null,
+      neonPanels: [],
+      armorPanels: [],
+      dorsalFins: [],
+      ventPetals: [],
+      centerThruster: null,
+      accentLights: [],
+      transformT: 0,
+      flapOpen: 0,
+      flapTarget: 0,
+      flapTween: 0,
+      bodyRoll: 0,
+      fovPunch: 0,
+      shockwavePulse: 0,
+      dualTriggered: false,
+      transformFlash: 0
+    };
+
+    const camPos = new THREE.Vector3(
+      0,
+      VisualConfig.followOffset.y,
+      TRACK.half - VisualConfig.followOffset.z
+    );
+    const camLook = new THREE.Vector3(0, VisualConfig.trackedObjectOffset.y, TRACK.half);
+
+    scene.add(new THREE.HemisphereLight(0xfff2e0, 0x6a8a5a, 1.35));
+    const sun = new THREE.DirectionalLight(0xffe2b8, 2.05);
+    sun.position.set(-90, 180, 120);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -520;
+    sun.shadow.camera.right = 520;
+    sun.shadow.camera.top = 520;
+    sun.shadow.camera.bottom = -520;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 1600;
+    scene.add(sun);
+
+    function mesh(geometry, material, x = 0, y = 0, z = 0) {
+      const item = new THREE.Mesh(geometry, material);
+      item.position.set(x, y, z);
+      item.castShadow = true;
+      item.receiveShadow = true;
+      world.add(item);
+      return item;
+    }
+
+    function addCollider(minX, maxX, minZ, maxZ) {
+      trackColliders.push({ minX, maxX, minZ, maxZ });
+    }
+
+    function cobbleTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#8a8680";
+      ctx.fillRect(0, 0, 128, 128);
+      for (let y = 0; y < 128; y += 16) {
+        for (let x = 0; x < 128; x += 16) {
+          const ox = (Math.floor(y / 16) % 2) * 8;
+          const shade = 120 + ((x * 3 + y * 7) % 40);
+          ctx.fillStyle = "rgb(" + shade + "," + (shade - 6) + "," + (shade - 12) + ")";
+          ctx.fillRect(x + ox + 1, y + 1, 14, 13);
+          ctx.strokeStyle = "rgba(50,45,40,.35)";
+          ctx.strokeRect(x + ox + 1, y + 1, 14, 13);
+        }
+      }
+      // 노란 중앙선
+      ctx.fillStyle = "rgba(240,200,60,.75)";
+      ctx.fillRect(58, 0, 12, 128);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return tex;
+    }
+
+    function grassTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#5f8a4a";
+      ctx.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 500; i++) {
+        ctx.fillStyle = "rgba(" +
+          (70 + (i % 40)) + "," +
+          (110 + (i % 50)) + "," +
+          (50 + (i % 30)) + ",.55)";
+        ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(40, 40);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function buildVillageBuilding(x, z, w, d, floors, wallMat, roofMat) {
+      const h = 3.2 + floors * 2.6;
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        wallMat
+      );
+      body.position.set(x, h * 0.5, z);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      world.add(body);
+
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(w * 1.12, 0.55, d * 1.12),
+        roofMat
+      );
+      roof.position.set(x, h + 0.2, z);
+      roof.castShadow = true;
+      world.add(roof);
+
+      // 창문 점
+      const winMat = new THREE.MeshStandardMaterial({
+        color: 0xffe8a8, emissive: 0xffcc66, emissiveIntensity: 0.35,
+        roughness: 0.4
+      });
+      const cols = Math.max(1, Math.floor(w / 3.2));
+      const rows = Math.max(1, floors);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const wx = x - w * 0.35 + c * (w * 0.7 / Math.max(cols - 1, 1));
+          const wy = 2.2 + r * 2.5;
+          const win = new THREE.Mesh(
+            new THREE.BoxGeometry(1.1, 1.0, 0.12),
+            winMat
+          );
+          win.position.set(wx, wy, z + d * 0.5 + 0.02);
+          world.add(win);
+        }
+      }
+
+      addCollider(
+        x - w * 0.5 - 0.4,
+        x + w * 0.5 + 0.4,
+        z - d * 0.5 - 0.4,
+        z + d * 0.5 + 0.4
+      );
+    }
+
+    function buildTrack() {
+      trackColliders.length = 0;
+      const outer = TRACK.outer;
+      const inner = TRACK.inner;
+      const roadW = TRACK.road;
+
+      const wallPlaster = new THREE.MeshStandardMaterial({
+        color: 0xe8dcc8, roughness: 0.15, roughness: 0.92
+      });
+      const wallBrick = new THREE.MeshStandardMaterial({
+        color: 0xc4a882, metalness: 0.12, roughness: 0.88
+      });
+      const wallRose = new THREE.MeshStandardMaterial({
+        color: 0xd8b0a0, roughness: 0.1, roughness: 0.9
+      });
+      const wallSage = new THREE.MeshStandardMaterial({
+        color: 0xb8c4a8, metalness: 0.08, roughness: 0.9
+      });
+      const roofTerracotta = new THREE.MeshStandardMaterial({
+        color: 0xb24a32, metalness: 0.2, roughness: 0.75
+      });
+      const roofSlate = new THREE.MeshStandardMaterial({
+        color: 0x5a6570, metalness: 0.25, roughness: 0.7
+      });
+      const curbMat = new THREE.MeshStandardMaterial({
+        color: 0xd0c8b8, roughness: 0.85
+      });
+      const woodMat = new THREE.MeshStandardMaterial({
+        color: 0x6b4a2e, roughness: 0.8
+      });
+
+      // 잔디 필드
+      const grassMat = new THREE.MeshStandardMaterial({
+        map: grassTexture(), color: 0x7aa05a, roughness: 1
+      });
+      const ground = mesh(new THREE.PlaneGeometry(2200, 2200), grassMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.02;
+
+      // 둥근 모서리 사각 링 노면 (4직선 + 4코너 아크)
+      const roadTex = cobbleTexture();
+      const roadMat = new THREE.MeshStandardMaterial({
+        map: roadTex, color: 0xb0aaa0, roughness: 0.95
+      });
+      const cornerR = TRACK.corner;
+      const straight = TRACK.straight;
+      const rOut = TRACK.cornerOuter;
+      const rIn = TRACK.cornerInner;
+
+      function roadStrip(w, d, x, z, repeatU, repeatV) {
+        const geo = new THREE.PlaneGeometry(w, d);
+        const m = roadMat.clone();
+        m.map = roadTex.clone();
+        m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
+        m.map.repeat.set(repeatU, repeatV);
+        m.map.colorSpace = THREE.SRGBColorSpace;
+        const strip = new THREE.Mesh(geo, m);
+        strip.rotation.x = -Math.PI / 2;
+        strip.position.set(x, 0.01, z);
+        strip.receiveShadow = true;
+        world.add(strip);
+      }
+
+      // 직선 — 코너 반경만큼 짧게
+      const straightLen = straight * 2;
+      roadStrip(straightLen, roadW, 0, TRACK.half, straightLen / 8, 2.2);
+      roadStrip(straightLen, roadW, 0, -TRACK.half, straightLen / 8, 2.2);
+      roadStrip(roadW, straightLen, TRACK.half, 0, 2.2, straightLen / 8);
+      roadStrip(roadW, straightLen, -TRACK.half, 0, 2.2, straightLen / 8);
+
+      // 코너 아크 노면
+      const cornerMat = roadMat.clone();
+      cornerMat.side = THREE.DoubleSide;
+      cornerMat.map = roadTex.clone();
+      cornerMat.map.wrapS = cornerMat.map.wrapT = THREE.RepeatWrapping;
+      cornerMat.map.repeat.set(6, 2);
+      cornerMat.map.colorSpace = THREE.SRGBColorSpace;
+      const curbArcMat = curbMat.clone();
+      curbArcMat.side = THREE.DoubleSide;
+      [
+        { sx: 1, sz: 1, start: 0 },
+        { sx: -1, sz: 1, start: Math.PI / 2 },
+        { sx: -1, sz: -1, start: Math.PI },
+        { sx: 1, sz: -1, start: Math.PI * 1.5 }
+      ].forEach(({ sx, sz, start }) => {
+        const arc = new THREE.Mesh(
+          new THREE.RingGeometry(rIn, rOut, 40, 1, start, Math.PI / 2),
+          cornerMat
+        );
+        // +X→+Z 사분면이 되도록 XY 링을 눕힘
+        arc.rotation.x = Math.PI / 2;
+        arc.position.set(sx * straight, 0.012, sz * straight);
+        arc.receiveShadow = true;
+        world.add(arc);
+      });
+
+      // 연석 — 직선 + 코너 아크
+      function curbStraight(w, d, x, z, y) {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(w, 0.35, d), curbMat);
+        c.position.set(x, y, z);
+        c.receiveShadow = true;
+        world.add(c);
+      }
+      const curbT = 1.15;
+      // 남북 직선 연석
+      curbStraight(straightLen, curbT, 0, outer + 0.5, 0.12);
+      curbStraight(straightLen, curbT, 0, -(outer + 0.5), 0.12);
+      curbStraight(straightLen, curbT, 0, inner - 0.5, 0.12);
+      curbStraight(straightLen, curbT, 0, -(inner - 0.5), 0.12);
+      // 동서 직선 연석
+      curbStraight(curbT, straightLen, outer + 0.5, 0, 0.12);
+      curbStraight(curbT, straightLen, -(outer + 0.5), 0, 0.12);
+      curbStraight(curbT, straightLen, inner - 0.5, 0, 0.12);
+      curbStraight(curbT, straightLen, -(inner - 0.5), 0, 0.12);
+      // 코너 연석 링
+      [
+        { sx: 1, sz: 1, start: 0 },
+        { sx: -1, sz: 1, start: Math.PI / 2 },
+        { sx: -1, sz: -1, start: Math.PI },
+        { sx: 1, sz: -1, start: Math.PI * 1.5 }
+      ].forEach(({ sx, sz, start }) => {
+        const outerCurb = new THREE.Mesh(
+          new THREE.RingGeometry(rOut, rOut + 1.1, 32, 1, start, Math.PI / 2),
+          curbArcMat
+        );
+        outerCurb.rotation.x = Math.PI / 2;
+        outerCurb.position.set(sx * straight, 0.14, sz * straight);
+        world.add(outerCurb);
+        const innerCurb = new THREE.Mesh(
+          new THREE.RingGeometry(
+            Math.max(4, rIn - 1.1),
+            rIn,
+            32,
+            1,
+            start,
+            Math.PI / 2
+          ),
+          curbArcMat
+        );
+        innerCurb.rotation.x = Math.PI / 2;
+        innerCurb.position.set(sx * straight, 0.14, sz * straight);
+        world.add(innerCurb);
+      });
+      // 스타트/피니시
+      const finish = new THREE.Mesh(
+        new THREE.PlaneGeometry(roadW * 0.95, 3.2),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      finish.rotation.x = -Math.PI / 2;
+      finish.position.set(0, 0.03, TRACK.half);
+      world.add(finish);
+      for (let i = 0; i < 8; i++) {
+        const tile = new THREE.Mesh(
+          new THREE.PlaneGeometry(roadW / 8, 1.6),
+          new THREE.MeshBasicMaterial({ color: i % 2 ? 0x222222 : 0xffffff })
+        );
+        tile.rotation.x = -Math.PI / 2;
+        tile.position.set(-roadW * 0.5 + roadW / 16 + i * (roadW / 8), 0.035, TRACK.half);
+        world.add(tile);
+      }
+
+      // 중앙 광장 (인필드 중앙만)
+      const plazaSize = Math.min(120, inner * 0.45);
+      const plaza = new THREE.Mesh(
+        new THREE.PlaneGeometry(plazaSize, plazaSize),
+        new THREE.MeshStandardMaterial({ color: 0xc8bba8, roughness: 0.9 })
+      );
+      plaza.rotation.x = -Math.PI / 2;
+      plaza.position.y = 0.015;
+      world.add(plaza);
+      const fountain = new THREE.Mesh(
+        new THREE.CylinderGeometry(4, 5, 1.2, 16),
+        new THREE.MeshStandardMaterial({ color: 0xa8b0b8, roughness: 0.55 })
+      );
+      fountain.position.set(0, 0.6, 0);
+      world.add(fountain);
+      addCollider(-6, 6, -6, 6);
+
+      const wallPalette = [wallPlaster, wallBrick, wallRose, wallSage];
+      const roofPalette = [roofTerracotta, roofSlate, roofTerracotta];
+
+      // 바깥쪽 건물 장벽 — 직선 구간 + 코너 아크를 따라 배치
+      function lineBuildings(axis, sign) {
+        const depth = 12;
+        const wallPos = sign * (outer + depth * 0.5 + 0.8);
+        const along = straight;
+        let cursor = -along + 2;
+        let n = 0;
+        while (cursor < along - 4) {
+          const w = 10 + (n % 5) * 2.4;
+          const d = depth + (n % 3) * 1.2;
+          const floors = 1 + (n % 4);
+          const gap = 1.4;
+          if (cursor + w > along - 2) break;
+          const mid = cursor + w * 0.5;
+          const bx = axis === "x" ? wallPos : mid;
+          const bz = axis === "x" ? mid : wallPos;
+          buildVillageBuilding(
+            bx, bz, axis === "x" ? d : w, axis === "x" ? w : d,
+            floors,
+            wallPalette[n % wallPalette.length],
+            roofPalette[n % roofPalette.length]
+          );
+          cursor += w + gap;
+          n++;
+        }
+        if (axis === "x") {
+          addCollider(
+            wallPos - depth * 0.55,
+            wallPos + depth * 0.55,
+            -along - 2,
+            along + 2
+          );
+        } else {
+          addCollider(
+            -along - 2,
+            along + 2,
+            wallPos - depth * 0.55,
+            wallPos + depth * 0.55
+          );
+        }
+      }
+      lineBuildings("x", 1);
+      lineBuildings("x", -1);
+      lineBuildings("z", 1);
+      lineBuildings("z", -1);
+
+      // 코너 바깥 건물 (아크 따라)
+      [
+        { sx: 1, sz: 1, a0: 0 },
+        { sx: -1, sz: 1, a0: Math.PI / 2 },
+        { sx: -1, sz: -1, a0: Math.PI },
+        { sx: 1, sz: -1, a0: Math.PI * 1.5 }
+      ].forEach(({ sx, sz, a0 }, qi) => {
+        const cx = sx * straight;
+        const cz = sz * straight;
+        for (let k = 0; k < 5; k++) {
+          const a = a0 + (k + 0.5) * (Math.PI / 2) / 5;
+          const rad = rOut + 14;
+          const bx = cx + Math.cos(a) * rad;
+          const bz = cz + Math.sin(a) * rad;
+          buildVillageBuilding(
+            bx, bz, 11, 11, 1 + ((qi + k) % 3),
+            wallPalette[(qi + k) % wallPalette.length],
+            roofPalette[(qi + k) % roofPalette.length]
+          );
+        }
+      });
+
+      // 안쪽(인필드) 건물 — 광장·트랙 사이
+      const innerPad = Math.min(inner - 16, 160);
+      [
+        [-innerPad * 0.55, -innerPad * 0.55],
+        [innerPad * 0.55, -innerPad * 0.55],
+        [-innerPad * 0.55, innerPad * 0.55],
+        [innerPad * 0.55, innerPad * 0.55],
+        [0, -innerPad * 0.7],
+        [0, innerPad * 0.7],
+        [-innerPad * 0.7, 0],
+        [innerPad * 0.7, 0]
+      ].forEach(([bx, bz], i) => {
+        buildVillageBuilding(
+          bx, bz,
+          8 + (i % 3) * 2,
+          7 + (i % 2) * 2,
+          1 + (i % 3),
+          wallPalette[i % wallPalette.length],
+          roofPalette[(i + 1) % roofPalette.length]
+        );
+      });
+
+      // 가로수
+      const leafMat = new THREE.MeshStandardMaterial({
+        color: 0x4a9a48, roughness: 0.85
+      });
+      const trunkMat = woodMat;
+      function tree(tx, tz) {
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.35, 0.5, 2.4, 6),
+          trunkMat
+        );
+        trunk.position.set(tx, 1.2, tz);
+        trunk.castShadow = true;
+        world.add(trunk);
+        const crown = new THREE.Mesh(
+          new THREE.SphereGeometry(2.2, 8, 6),
+          leafMat
+        );
+        crown.position.set(tx, 3.6, tz);
+        crown.castShadow = true;
+        world.add(crown);
+      }
+      for (let s = -1; s <= 1; s += 2) {
+        for (let t = -inner + 20; t <= inner - 20; t += 42) {
+          tree(s * (inner - 5), t);
+          tree(t, s * (inner - 5));
+        }
+      }
+
+      // 코너 아치 — 아크 중점
+      const archMat = wallBrick;
+      [
+        { sx: 1, sz: 1, a: Math.PI / 4 },
+        { sx: -1, sz: 1, a: Math.PI * 0.75 },
+        { sx: -1, sz: -1, a: Math.PI * 1.25 },
+        { sx: 1, sz: -1, a: Math.PI * 1.75 }
+      ].forEach(({ sx, sz, a }) => {
+        const cx = sx * straight;
+        const cz = sz * straight;
+        const midR = cornerR;
+        const ax = cx + Math.cos(a) * midR;
+        const az = cz + Math.sin(a) * midR;
+        const tx = -Math.sin(a);
+        const tz = Math.cos(a);
+        const postL = new THREE.Mesh(
+          new THREE.BoxGeometry(1.2, 6, 1.2),
+          archMat
+        );
+        postL.position.set(ax + tx * 5, 3, az + tz * 5);
+        world.add(postL);
+        const postR = postL.clone();
+        postR.position.set(ax - tx * 5, 3, az - tz * 5);
+        world.add(postR);
+        const beam = new THREE.Mesh(
+          new THREE.BoxGeometry(12, 1.2, 1.2),
+          woodMat
+        );
+        beam.position.set(ax, 6.2, az);
+        beam.rotation.y = -a;
+        world.add(beam);
+      });
+    }
+
+    // 벽 법선 기준으로 속도만 미끄러지게 (박히지 않고 빗겨나감)
+    function glanceOffWall(nx, nz) {
+      const len = Math.hypot(nx, nz) || 1;
+      nx /= len;
+      nz /= len;
+      const vn = car.vx * nx + car.vz * nz;
+      const tx = -nz;
+      const tz = nx;
+      const vt = car.vx * tx + car.vz * tz;
+      // 접선 속도 거의 유지 + 파고드는 성분 제거 + 살짝 빗겨나감
+      const outN = vn < 0 ? 3.2 : Math.min(vn, 8) * 0.25;
+      car.vx = tx * vt * 0.98 + nx * outN;
+      car.vz = tz * vt * 0.98 + nz * outN;
+    }
+
+    function projectToRoundedRectBorder(x, z, halfExt, cornerR, outward) {
+      const ax = Math.abs(x);
+      const az = Math.abs(z);
+      const H = halfExt;
+      const R = Math.max(4, cornerR);
+      const s = Math.max(0, H - R);
+      let px = x;
+      let pz = z;
+      let nx = 0;
+      let nz = 0;
+      if (ax > s && az > s) {
+        const cx = Math.sign(x || 1) * s;
+        const cz = Math.sign(z || 1) * s;
+        const dx = x - cx;
+        const dz = z - cz;
+        const len = Math.hypot(dx, dz) || 1;
+        nx = dx / len;
+        nz = dz / len;
+        px = cx + nx * R;
+        pz = cz + nz * R;
+      } else if (ax > az) {
+        nx = Math.sign(x || 1);
+        nz = 0;
+        px = nx * H;
+        pz = z;
+      } else {
+        nx = 0;
+        nz = Math.sign(z || 1);
+        px = x;
+        pz = nz * H;
+      }
+      if (!outward) {
+        nx = -nx;
+        nz = -nz;
+      }
+      return { x: px, z: pz, nx, nz };
+    }
+
+    function resolveTrackCollision() {
+      const r = 2.2;
+      let x = car.x;
+      let z = car.z;
+
+      // 건물 AABB — 밀어낸 뒤 접선으로 미끄러짐
+      for (let i = 0; i < trackColliders.length; i++) {
+        const c = trackColliders[i];
+        const nearestX = THREE.MathUtils.clamp(x, c.minX, c.maxX);
+        const nearestZ = THREE.MathUtils.clamp(z, c.minZ, c.maxZ);
+        let dx = x - nearestX;
+        let dz = z - nearestZ;
+        if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) {
+          const left = x - c.minX;
+          const right = c.maxX - x;
+          const bottom = z - c.minZ;
+          const top = c.maxZ - z;
+          const m = Math.min(left, right, bottom, top);
+          let nx = 0;
+          let nz = 0;
+          if (m === left) {
+            x = c.minX - r;
+            nx = -1;
+          } else if (m === right) {
+            x = c.maxX + r;
+            nx = 1;
+          } else if (m === bottom) {
+            z = c.minZ - r;
+            nz = -1;
+          } else {
+            z = c.maxZ + r;
+            nz = 1;
+          }
+          glanceOffWall(nx, nz);
+          continue;
+        }
+        const dist = Math.hypot(dx, dz);
+        if (dist < r && dist > 1e-4) {
+          const nx = dx / dist;
+          const nz = dz / dist;
+          x = nearestX + nx * r;
+          z = nearestZ + nz * r;
+          glanceOffWall(nx, nz);
+        }
+      }
+
+      // 트랙 경계 — 투영 후 빗겨나가기
+      const pad = r * 0.35;
+      if (!inRoundedRect(x, z, TRACK.outer - pad, TRACK.cornerOuter - pad)) {
+        const hit = projectToRoundedRectBorder(
+          x, z, TRACK.outer - pad, TRACK.cornerOuter - pad, false
+        );
+        // outward=false → 노면 쪽(안쪽) 법선
+        x = hit.x;
+        z = hit.z;
+        glanceOffWall(hit.nx, hit.nz);
+      } else if (inRoundedRect(x, z, TRACK.inner + pad, TRACK.cornerInner + pad)) {
+        const hit = projectToRoundedRectBorder(
+          x, z, TRACK.inner + pad, TRACK.cornerInner + pad, true
+        );
+        // 섬에서 밖으로 (트랙 쪽)
+        x = hit.x;
+        z = hit.z;
+        glanceOffWall(hit.nx, hit.nz);
+      }
+
+      car.x = x;
+      car.z = z;
+    }
+
+    function buildSkidMarks() {
+      // 세그먼트당 사각형 1개(삼각형 2개)라 점 6개씩 사용한다.
+      skidPositions = new Float32Array(SKID_SEGMENTS * 6 * 3);
+      skidGeometry = new THREE.BufferGeometry();
+      skidGeometry.setAttribute(
+        "position",
+        new THREE.BufferAttribute(skidPositions, 3)
+      );
+      skidGeometry.setDrawRange(0, 0);
+
+      const material = new THREE.MeshBasicMaterial({
+        color: 0x141618,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const marks = new THREE.Mesh(skidGeometry, material);
+      marks.frustumCulled = false;
+      marks.renderOrder = 1;
+      world.add(marks);
+    }
+
+    function writeSkidVertex(offset, x, z) {
+      skidPositions[offset] = x;
+      skidPositions[offset + 1] = 0.06;
+      skidPositions[offset + 2] = z;
+    }
+
+    function addSkidSegment(from, to) {
+      const dx = to.x - from.x;
+      const dz = to.z - from.z;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.02) return;
+
+      const nx = (-dz / len) * SKID_HALF_WIDTH;
+      const nz = (dx / len) * SKID_HALF_WIDTH;
+      const a = { x: from.x - nx, z: from.z - nz };
+      const b = { x: from.x + nx, z: from.z + nz };
+      const c = { x: to.x + nx, z: to.z + nz };
+      const d = { x: to.x - nx, z: to.z - nz };
+
+      const segment = skidCursor % SKID_SEGMENTS;
+      const offset = segment * 18;
+      writeSkidVertex(offset, a.x, a.z);
+      writeSkidVertex(offset + 3, b.x, b.z);
+      writeSkidVertex(offset + 6, c.x, c.z);
+      writeSkidVertex(offset + 9, a.x, a.z);
+      writeSkidVertex(offset + 12, c.x, c.z);
+      writeSkidVertex(offset + 15, d.x, d.z);
+
+      skidCursor++;
+      skidGeometry.attributes.position.needsUpdate = true;
+      skidGeometry.setDrawRange(
+        0,
+        Math.min(skidCursor, SKID_SEGMENTS) * 6
+      );
+    }
+
+    function updateSkidMarks() {
+      if (!active || !car.drifting || Math.abs(car.speed) < 6) {
+        skidPrevLeft = null;
+        skidPrevRight = null;
+        return;
+      }
+
+      const forward = getForward(car.angle);
+      const rightX = Math.cos(car.angle);
+      const rightZ = Math.sin(car.angle);
+      const rearX = car.x - forward.x * 2.35;
+      const rearZ = car.z - forward.z * 2.35;
+      const left = {
+        x: rearX - rightX * 1.68,
+        z: rearZ - rightZ * 1.68
+      };
+      const right = {
+        x: rearX + rightX * 1.68,
+        z: rearZ + rightZ * 1.68
+      };
+
+      if (skidPrevLeft && skidPrevRight) {
+        addSkidSegment(skidPrevLeft, left);
+        addSkidSegment(skidPrevRight, right);
+      }
+      skidPrevLeft = left;
+      skidPrevRight = right;
+    }
+
+    function clearSkidMarks() {
+      skidCursor = 0;
+      skidPrevLeft = null;
+      skidPrevRight = null;
+      if (skidGeometry) skidGeometry.setDrawRange(0, 0);
+    }
+
+    function toggleDriftMode() {
+      if (!active || car.driftMode) return;
+      car.driftMode = true;
+      car.counterSteerTime = 0;
+      car.overDriftTime = 0;
+      car.straightExitTime = 0;
+      car.driveState = VehicleState.Drift;
+    }
+
+    function releaseDriftMode(soft = false) {
+      car.driftMode = false;
+      car.drifting = false;
+      car.driftKickTimer = 0;
+      car.counterSteerTime = 0;
+      car.overDriftTime = 0;
+      car.straightExitTime = 0;
+      car.driveState = VehicleState.Grip;
+      if (soft) {
+        car.recoveryTimer = 0.28;
+        car.yawRate *= 0.45;
+        const exit = getForward(car.angle);
+        const exitPush = Math.min(2.2, Math.max(0.7, Math.hypot(car.vx, car.vz) * 0.035));
+        car.vx += exit.x * exitPush;
+        car.vz += exit.z * exitPush;
+      } else {
+        car.recoveryTimer = 0.12;
+      }
+    }
+    function beginDriftExit() {
+      if (car.driftPhase === "normal" || car.driftPhase === "exit") return;
+      car.isShortDrift = car.driftTime < XEngine.shortDriftTime;
+      car.driftMode = false;
+      car.driftPhase = "exit";
+      car.driftPhaseTime = 0;
+      car.driftKickTimer = 0;
+      car.counterSteerTime = 0;
+      car.overDriftTime = 0;
+      car.straightExitTime = 0;
+      car.recoveryTimer = XEngine.driftExitDuration;
+      car.gripBlend = 0;
+      car.exitStartYawRate = car.yawRate;
+      car.exitAlignVel = 0;
+      car.yawAccel = 0;
+      car.exitThrust = 0;
+
+      // Traction: 드리프트 마찰에서 시작해 Lerp로 복구 (즉시 복구 금지)
+      car.traction = XEngine.driftTraction;
+      car.exitStartLateralGrip = car.isShortDrift
+        ? XEngine.lateralGripDrift * XEngine.shortDriftGripScale
+        : XEngine.lateralGripDrift;
+
+      // 정렬 목표만 기록 — 즉시 강제 정렬하지 않음
+      const speed = Math.hypot(car.vx, car.vz);
+      if (speed > 1) {
+        const moveAngle = Math.atan2(-car.vx, car.vz);
+        const fwd = getForward(car.angle);
+        const forwardSpeed = car.vx * fwd.x + car.vz * fwd.z;
+        car.snapTargetAngle = forwardSpeed < 0 ? moveAngle + Math.PI : moveAngle;
+      } else {
+        car.snapTargetAngle = car.angle;
+      }
+      car.snapTimer = XEngine.escapeAlignTime;
+
+      // 탈출 추진력: 한 프레임 Impulse 금지 → 0.12초에 분산
+      const escapeScale = car.isShortDrift ? .7 : 1;
+      car.escapeBoostBudget = XEngine.driftEscapeBoost * escapeScale;
+      car.escapeBoostTimer = XEngine.escapeForceDuration;
+      car.escapeBoostRate =
+        car.escapeBoostBudget / Math.max(XEngine.escapeForceDuration, .01);
+
+      if (car.driftTime >= .22) {
+        car.momentBoostReady = .8;
+      }
+    }
+
+    // Unity SmoothDamp 스타일 — 셋백 시 쫀득한 댐핑
+    function smoothDamp(current, target, velRef, smoothTime, maxSpeed, dt) {
+      smoothTime = Math.max(0.0001, smoothTime);
+      const omega = 2 / smoothTime;
+      const x = omega * dt;
+      const exp = 1 / (1 + x + .48 * x * x + .235 * x * x * x);
+      let change = current - target;
+      const maxChange = maxSpeed * smoothTime;
+      change = THREE.MathUtils.clamp(change, -maxChange, maxChange);
+      const temp = (velRef.value + omega * change) * dt;
+      velRef.value = (velRef.value - omega * temp) * exp;
+      let output = target + (change + temp) * exp;
+      if ((target - current > 0) === (output > target)) {
+        output = target;
+        velRef.value = 0;
+      }
+      return output;
+    }
+
+    function onDualBoosterTriggered() {
+      // Viper 듀얼: 플랩 0.15s 개방 + 변신 부스터 이펙트
+      car.auxBoostTriggered = true;
+      car.auxBoostActive = true;
+      boostFx.flash = 1.15;
+      setFlames(true, 1.45);
+      kartVisual.flapTarget = 1;
+      kartVisual.dualTriggered = true;
+      kartVisual.shockwavePulse = .75;
+      kartVisual.fovPunch = .55;
+      kartVisual.transformFlash = 1;
+      spawnBoostRing();
+      spawnBoostRing();
+    }
+
+    // Viper 듀얼 플랩 변신 — dualBoostAnimateSpeed(0.15s)로 개방/폐쇄
+    function updateViperDualTransform(dt, phase2) {
+      kartVisual.flapTarget = phase2 ? 1 : 0;
+      const flapSpeed = 1 / Math.max(VisualConfig.dualBoostAnimateSpeed, .01);
+      if (kartVisual.flapOpen < kartVisual.flapTarget) {
+        kartVisual.flapOpen = Math.min(
+          kartVisual.flapTarget,
+          kartVisual.flapOpen + flapSpeed * dt
+        );
+      } else if (kartVisual.flapOpen > kartVisual.flapTarget) {
+        kartVisual.flapOpen = Math.max(
+          kartVisual.flapTarget,
+          kartVisual.flapOpen - flapSpeed * dt * 0.7
+        );
+      }
+      const tClamp = smoothstep01(kartVisual.flapOpen);
+      boostFx.auxDeploy = kartVisual.flapOpen;
+      kartVisual.transformT = kartVisual.flapOpen;
+
+      kartVisual.flaps.forEach(hinge => {
+        const { closedRot, openRot } = hinge.userData;
+        hinge.rotation.x = THREE.MathUtils.lerp(closedRot.x, openRot.x, tClamp);
+        hinge.rotation.z = THREE.MathUtils.lerp(closedRot.z, openRot.z, tClamp);
+        if (hinge.userData.closedY != null) {
+          hinge.position.y = THREE.MathUtils.lerp(
+            hinge.userData.closedY,
+            hinge.userData.openY,
+            tClamp
+          );
+        }
+      });
+
+      // 링 트러스터: 듀얼 시 바깥·뒤로 살짝 전개
+      kartVisual.ringThrusters.forEach(thruster => {
+        const ud = thruster.userData;
+        if (ud.baseX == null) return;
+        thruster.position.x = THREE.MathUtils.lerp(ud.baseX, ud.openX, tClamp);
+        thruster.position.z = THREE.MathUtils.lerp(ud.baseZ, ud.openZ, tClamp);
+        thruster.scale.setScalar(
+          THREE.MathUtils.lerp(ud.baseScale, ud.openScale, tClamp)
+        );
+      });
+    }
+
+    function syncVehicleState() {
+      if (car.boostPhase === VehicleState.Boost_Phase2_Dual) {
+        car.vehicleState = VehicleState.Boost_Phase2_Dual;
+      } else if (car.boostPhase === VehicleState.Boost_Phase1) {
+        car.vehicleState = VehicleState.Boost_Phase1;
+      } else if (car.driveState === VehicleState.Drift) {
+        car.vehicleState = VehicleState.Drift;
+      } else {
+        car.vehicleState = VehicleState.Grip;
+      }
+    }
+
+    function getTopSpeed() {
+      if (car.boostPhase === VehicleState.Boost_Phase2_Dual) {
+        return XEngine.dualBoostTopSpeed;
+      }
+      if (car.boostPhase === VehicleState.Boost_Phase1) {
+        return XEngine.boost1TopSpeed;
+      }
+      if (car.momentBoostTimer > 0) return XEngine.momentTopSpeed;
+      return XEngine.baseTopSpeed;
+    }
+
+    function smoothstep01(t) {
+      t = THREE.MathUtils.clamp(t, 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    // 부스터 목표 속도까지 timeToMaxBoostSpeed 동안 SmoothStep으로 끌어올린다.
+    function applyBoostSpeedRamp(dt, driveX, driveZ, maxSpeed) {
+      car.boostSpeedRamp += dt;
+      const rampT = smoothstep01(
+        car.boostSpeedRamp / Math.max(XEngine.timeToMaxBoostSpeed, .01)
+      );
+      const desiredSpeed = THREE.MathUtils.lerp(
+        car.boostEntrySpeed,
+        maxSpeed,
+        rampT
+      );
+      const speed = Math.hypot(car.vx, car.vz);
+      const follow =
+        XEngine.boostAccelerationRate / Math.max(XEngine.timeToMaxBoostSpeed, .01);
+      const blended = THREE.MathUtils.lerp(
+        speed,
+        desiredSpeed,
+        1 - Math.exp(-follow * dt)
+      );
+      // 급감속 없이 목표보다 낮을 때만 전방으로 보간 가속
+      const delta = blended - speed;
+      if (delta > 0) {
+        car.vx += driveX * delta;
+        car.vz += driveZ * delta;
+      } else if (rampT >= 1 && speed < maxSpeed) {
+        // 도달 이후에는 완충된 유지 추력만 남긴다.
+        const maintain =
+          (maxSpeed - speed) *
+          (1 - Math.exp(-(XEngine.boostAccelerationRate * 1.8) * dt));
+        car.vx += driveX * maintain;
+        car.vz += driveZ * maintain;
+      }
+    }
+
+    function beginBoostSpeedRamp() {
+      car.boostEntrySpeed = Math.hypot(car.vx, car.vz);
+      car.boostSpeedRamp = 0;
+    }
+
+    function radialTexture(core = "255,255,255") {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+      const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grad.addColorStop(0, "rgba(" + core + ",1)");
+      grad.addColorStop(.32, "rgba(" + core + ",.6)");
+      grad.addColorStop(1, "rgba(" + core + ",0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
+    }
+
+    // 수평 렌즈 플레어 (듀얼 점화용)
+    function boostFlareTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 64;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, 256, 64);
+      const hx = ctx.createLinearGradient(0, 32, 256, 32);
+      hx.addColorStop(0, "rgba(80,230,255,0)");
+      hx.addColorStop(0.35, "rgba(140,245,255,.55)");
+      hx.addColorStop(0.5, "rgba(255,255,255,.95)");
+      hx.addColorStop(0.65, "rgba(140,245,255,.55)");
+      hx.addColorStop(1, "rgba(80,230,255,0)");
+      ctx.fillStyle = hx;
+      ctx.fillRect(0, 24, 256, 16);
+      const vy = ctx.createLinearGradient(128, 0, 128, 64);
+      vy.addColorStop(0, "rgba(120,240,255,0)");
+      vy.addColorStop(0.5, "rgba(200,255,255,.7)");
+      vy.addColorStop(1, "rgba(120,240,255,0)");
+      ctx.globalCompositeOperation = "screen";
+      ctx.fillStyle = vy;
+      ctx.fillRect(96, 0, 64, 64);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
+    }
+
+    // 방사형 짧은크 스트릭
+    function boostStreakTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 64;
+      canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, 64, 128);
+      const g = ctx.createLinearGradient(32, 0, 32, 128);
+      g.addColorStop(0, "rgba(255,255,255,0)");
+      g.addColorStop(0.15, "rgba(200,255,255,.9)");
+      g.addColorStop(0.55, "rgba(80,230,255,.45)");
+      g.addColorStop(1, "rgba(40,200,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(28, 0, 8, 128);
+      const soft = ctx.createLinearGradient(20, 0, 44, 0);
+      soft.addColorStop(0, "rgba(80,230,255,0)");
+      soft.addColorStop(0.5, "rgba(120,245,255,.35)");
+      soft.addColorStop(1, "rgba(80,230,255,0)");
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = soft;
+      ctx.fillRect(20, 8, 24, 100);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
+    }
+
+    // 길이 방향 페이드용 원통 텍스처 (베이스→팁)
+    function boostBeamTubeTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 64;
+      canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      for (let y = 0; y < 256; y++) {
+        const t = y / 255;
+        const fade = Math.pow(1 - t, 1.25);
+        const g = ctx.createLinearGradient(0, y, 64, y);
+        g.addColorStop(0, "rgba(60,220,255," + (0.15 * fade) + ")");
+        g.addColorStop(0.35, "rgba(160,245,255," + (0.75 * fade) + ")");
+        g.addColorStop(0.5, "rgba(255,255,255," + fade + ")");
+        g.addColorStop(0.65, "rgba(160,245,255," + (0.75 * fade) + ")");
+        g.addColorStop(1, "rgba(60,220,255," + (0.15 * fade) + ")");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, y, 64, 1);
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
+    }
+
+    function makeBoostBeamShell(map, baseR, tipR, length, colorHex) {
+      // tip(+Z)이 가늘고 base(z=0)가 두꺼운 테이퍼 원통
+      const geo = new THREE.CylinderGeometry(tipR, baseR, length, 14, 1, true);
+      const mat = new THREE.MeshBasicMaterial({
+        map,
+        color: colorHex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.z = length * 0.5;
+      mesh.renderOrder = 6;
+      mesh.visible = false;
+      return mesh;
+    }
+
+    // Phase1: 좌우 3D 빔 / Phase2: 중앙 빔 + 수평 플레어 + 스파크
+    function createBoostTrailRig() {
+      const root = new THREE.Group();
+      root.position.set(0, 1.15, 2.85);
+      const tubeMap = boostBeamTubeTexture();
+      const flareMap = boostFlareTexture();
+      const streakMap = boostStreakTexture();
+      const coreMap = radialTexture("180,250,255");
+
+      function makeBeam(x, length, width, role) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, 0);
+        // 볼륨감: 외곽 글로우 → 미드 → 화이트 코어 (3중 원통)
+        const glow = makeBoostBeamShell(
+          tubeMap, width * 0.95, width * 0.08, length * 1.02, 0x3ad8ff
+        );
+        const outer = makeBoostBeamShell(
+          tubeMap, width * 0.55, width * 0.04, length, 0x9ef6ff
+        );
+        const core = makeBoostBeamShell(
+          tubeMap, width * 0.22, width * 0.015, length * 0.82, 0xffffff
+        );
+        core.position.z = length * 0.38;
+        group.add(glow, outer, core);
+        group.userData = {
+          glow, outer, core,
+          role,
+          baseLen: length,
+          baseW: width
+        };
+        return group;
+      }
+
+      const left = makeBeam(-0.72, 7.2, 0.42, "side");
+      const right = makeBeam(0.72, 7.2, 0.42, "side");
+      const center = makeBeam(0, 5.6, 0.36, "center");
+      root.add(left, right, center);
+
+      const flare = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: flareMap,
+        color: 0xb8f7ff,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      }));
+      flare.scale.set(10, 1.6, 1);
+      flare.position.set(0, 0.05, 0.15);
+      flare.visible = false;
+      root.add(flare);
+
+      const coreGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: coreMap,
+        color: 0x9ff8ff,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      }));
+      coreGlow.scale.set(2.4, 2.4, 1);
+      coreGlow.position.set(0, 0.05, 0.05);
+      coreGlow.visible = false;
+      root.add(coreGlow);
+
+      const streakCount = 14;
+      const streaks = [];
+      for (let i = 0; i < streakCount; i++) {
+        const streak = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: streakMap,
+          color: 0x8ef4ff,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          rotation: (Math.random() - 0.5) * 1.2
+        }));
+        streak.scale.set(0.35, 1.8, 1);
+        streak.visible = false;
+        root.add(streak);
+        streaks.push({
+          sprite: streak,
+          angle: (i / streakCount) * Math.PI * 2,
+          life: 0,
+          maxLife: 0.25 + Math.random() * 0.2,
+          len: 1.2 + Math.random() * 1.4
+        });
+      }
+
+      const sparkCount = 48;
+      const sparkPos = new Float32Array(sparkCount * 3);
+      const sparkLife = new Float32Array(sparkCount);
+      const sparkVel = [];
+      for (let i = 0; i < sparkCount; i++) {
+        sparkLife[i] = 0;
+        sparkVel.push({ x: 0, y: 0, z: 0 });
+        sparkPos[i * 3 + 1] = -99;
+      }
+      const sparkGeo = new THREE.BufferGeometry();
+      sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
+      const sparkMat = new THREE.PointsMaterial({
+        map: radialTexture("140,245,255"),
+        color: 0xb8ffff,
+        size: 0.28,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        sizeAttenuation: true
+      });
+      const sparks = new THREE.Points(sparkGeo, sparkMat);
+      sparks.frustumCulled = false;
+      sparks.position.set(0, 0, 0.2);
+      root.add(sparks);
+
+      return {
+        root,
+        beams: { left, right, center },
+        flare,
+        coreGlow,
+        streaks,
+        sparks: {
+          points: sparks,
+          positions: sparkPos,
+          life: sparkLife,
+          velocities: sparkVel,
+          count: sparkCount,
+          cursor: 0
+        }
+      };
+    }
+
+    function setBoostBeamVisibility(beam, on, opacity, stretch, widthMul, colorHex) {
+      const { glow, outer, core, baseLen } = beam.userData;
+      const shells = [
+        { mesh: glow, op: opacity * 0.35, w: widthMul * 1.15, s: stretch * 1.02 },
+        { mesh: outer, op: opacity * 0.7, w: widthMul, s: stretch },
+        { mesh: core, op: Math.min(1, opacity * 1.15), w: widthMul * 0.85, s: stretch * 0.85 }
+      ];
+      shells.forEach(({ mesh, op, w, s }, idx) => {
+        mesh.visible = on;
+        if (!on) {
+          mesh.material.opacity = 0;
+          return;
+        }
+        mesh.material.opacity = op;
+        if (colorHex != null) {
+          // 코어는 항상 화이트에 가깝게
+          mesh.material.color.setHex(idx === 2 ? 0xffffff : colorHex);
+        }
+        // Cylinder는 Y축 길이 → rotX 후 scale.y가 길이, xz가 굵기
+        mesh.scale.set(w, s, w);
+        const len = baseLen * s;
+        mesh.position.z = idx === 2 ? len * 0.4 : len * 0.5;
+      });
+    }
+
+    function updateBoostTrailFx(dt, phase1, phase2, level, momentBoosting) {
+      const trail = kartVisual.boostTrail;
+      if (!trail) return;
+      const active = level > 0.02 && (phase1 || phase2 || momentBoosting);
+      const dual = phase2;
+      const stretch =
+        (phase1 ? 0.85 : dual ? 1.35 : momentBoosting ? 0.55 : 0) *
+        (0.92 + Math.sin(boostFx.time * 28) * 0.04) *
+        (0.55 + level * 0.55);
+      const sideOp = active
+        ? level * (dual ? 0.85 : phase1 ? 0.72 : 0.45)
+        : 0;
+      const sideColor = dual ? 0xc8a8ff : 0x7ef4ff;
+      setBoostBeamVisibility(
+        trail.beams.left, active, sideOp, stretch * (dual ? 1.2 : 1),
+        dual ? 1.2 : 1, sideColor
+      );
+      setBoostBeamVisibility(
+        trail.beams.right, active, sideOp, stretch * (dual ? 1.2 : 1),
+        dual ? 1.2 : 1, sideColor
+      );
+      // 중앙 빔은 듀얼(Phase2)에서만 점화
+      setBoostBeamVisibility(
+        trail.beams.center,
+        dual && level > 0.05,
+        level * 0.95,
+        stretch * 1.0,
+        1.1,
+        0xb8f0ff
+      );
+
+      const flareOn = dual && level > 0.08;
+      trail.flare.visible = flareOn;
+      if (flareOn) {
+        const pulse = 0.85 + Math.sin(boostFx.time * 22) * 0.12;
+        trail.flare.material.opacity = level * 0.75 * pulse;
+        trail.flare.scale.set(
+          9 + level * 4 + kartVisual.shockwavePulse * 6,
+          1.2 + level * 0.8,
+          1
+        );
+        trail.flare.material.color.setHex(0xc8f4ff);
+      } else {
+        trail.flare.material.opacity = 0;
+      }
+
+      const glowOn = active;
+      trail.coreGlow.visible = glowOn;
+      if (glowOn) {
+        trail.coreGlow.material.opacity =
+          level * (dual ? 0.7 : phase1 ? 0.45 : 0.28);
+        const gs = (dual ? 3.2 : 2.2) * (0.85 + level * 0.4);
+        trail.coreGlow.scale.set(gs * 1.2, gs, 1);
+        trail.coreGlow.material.color.setHex(dual ? 0xe0c8ff : 0x9ff8ff);
+      } else {
+        trail.coreGlow.material.opacity = 0;
+      }
+
+      // 방사형 스트릭 — 듀얼에서 강하게, Phase1에서도 약하게
+      const streakPower = dual ? 1 : phase1 ? 0.45 : momentBoosting ? 0.25 : 0;
+      trail.streaks.forEach((s, i) => {
+        s.life -= dt;
+        if (streakPower > 0.05 && s.life <= 0) {
+          s.life = s.maxLife * (0.7 + Math.random() * 0.6);
+          s.angle = (i / trail.streaks.length) * Math.PI * 2 +
+            (Math.random() - 0.5) * 0.5 +
+            boostFx.time * 0.8;
+          s.len = (dual ? 1.8 : 1.1) * (0.8 + Math.random() * 0.7);
+          s.sprite.material.rotation = s.angle;
+        }
+        const on = streakPower > 0.05 && s.life > 0;
+        s.sprite.visible = on;
+        if (!on) {
+          s.sprite.material.opacity = 0;
+          return;
+        }
+        const t = s.life / s.maxLife;
+        const r = (1 - t) * 0.35;
+        s.sprite.position.set(
+          Math.cos(s.angle) * r * 1.4,
+          Math.sin(s.angle) * r * 0.55,
+          0.1 + (1 - t) * s.len * 0.15
+        );
+        s.sprite.scale.set(
+          0.28 + streakPower * 0.15,
+          s.len * (0.5 + t * 0.7) * streakPower,
+          1
+        );
+        s.sprite.material.opacity = t * streakPower * (dual ? 0.75 : 0.4);
+        s.sprite.material.color.setHex(dual ? 0xe0d0ff : 0x8ef4ff);
+      });
+
+      // 노즐 스파크 점
+      const sparkSys = trail.sparks;
+      const emit = active && level > 0.15;
+      if (emit) {
+        const n = dual ? 4 : phase1 ? 2 : 1;
+        for (let k = 0; k < n; k++) {
+          const i = sparkSys.cursor % sparkSys.count;
+          sparkSys.cursor++;
+          sparkSys.life[i] = 0.18 + Math.random() * 0.16;
+          sparkSys.positions[i * 3] = (Math.random() - 0.5) * (dual ? 1.4 : 0.9);
+          sparkSys.positions[i * 3 + 1] = (Math.random() - 0.5) * 0.45;
+          sparkSys.positions[i * 3 + 2] = Math.random() * 0.3;
+          sparkSys.velocities[i].x = (Math.random() - 0.5) * 3;
+          sparkSys.velocities[i].y = (Math.random() - 0.5) * 2;
+          sparkSys.velocities[i].z = 8 + Math.random() * 10 + (dual ? 6 : 0);
+        }
+      }
+      for (let i = 0; i < sparkSys.count; i++) {
+        if (sparkSys.life[i] <= 0) {
+          sparkSys.positions[i * 3 + 1] = -99;
+          continue;
+        }
+        sparkSys.life[i] -= dt;
+        sparkSys.positions[i * 3] += sparkSys.velocities[i].x * dt;
+        sparkSys.positions[i * 3 + 1] += sparkSys.velocities[i].y * dt;
+        sparkSys.positions[i * 3 + 2] += sparkSys.velocities[i].z * dt;
+        if (sparkSys.life[i] <= 0) sparkSys.positions[i * 3 + 1] = -99;
+      }
+      sparkSys.points.geometry.attributes.position.needsUpdate = true;
+      sparkSys.points.material.opacity = active ? level * (dual ? 0.85 : 0.55) : 0;
+      sparkSys.points.material.size = dual ? 0.34 : 0.24;
+      sparkSys.points.material.color.setHex(dual ? 0xe8d8ff : 0xb8ffff);
+    }
+
+    // 로우폴리 육각 패턴 + 발광 마스크용 텍스처
+    function hexPatternTexture() {
+      const size = 256;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#0a0c0e";
+      ctx.fillRect(0, 0, size, size);
+      const hexR = 14;
+      const h = hexR * Math.sqrt(3);
+      ctx.strokeStyle = "rgba(0,230,255,0.55)";
+      ctx.lineWidth = 1.4;
+      for (let row = -1; row < size / h + 2; row++) {
+        for (let col = -1; col < size / (hexR * 1.5) + 2; col++) {
+          const cx = col * hexR * 1.5;
+          const cy = row * h + (col % 2 ? h * .5 : 0);
+          ctx.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = Math.PI / 6 + i * Math.PI / 3;
+            const x = cx + Math.cos(a) * hexR;
+            const y = cy + Math.sin(a) * hexR;
+            if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+          }
+          ctx.closePath();
+          ctx.stroke();
+          if ((row + col) % 5 === 0) {
+            ctx.fillStyle = "rgba(0,220,255,0.12)";
+            ctx.fill();
+          }
+        }
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(2.2, 3.4);
+      return texture;
+    }
+
+    function createSparkSystem(count = 64) {
+      const positions = new Float32Array(count * 3);
+      const velocities = [];
+      const life = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        life[i] = 0;
+        velocities.push({ x: 0, y: 0, z: 0 });
+        positions[i * 3 + 1] = -99;
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      const material = new THREE.PointsMaterial({
+        color: 0xffb060,
+        size: .22,
+        transparent: true,
+        opacity: .9,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        map: radialTexture("255,180,80"),
+        sizeAttenuation: true
+      });
+      const points = new THREE.Points(geometry, material);
+      points.frustumCulled = false;
+      return { points, positions, velocities, life, count, cursor: 0 };
+    }
+
+    function createBoostPlasmaSystem(count, colorHex) {
+      const positions = new Float32Array(count * 3);
+      const life = new Float32Array(count);
+      for (let i = 0; i < count; i++) {
+        life[i] = 0;
+        positions[i * 3 + 1] = -99;
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      const material = new THREE.PointsMaterial({
+        color: colorHex,
+        size: .38,
+        transparent: true,
+        opacity: .85,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        map: radialTexture("120,240,255"),
+        sizeAttenuation: true
+      });
+      const points = new THREE.Points(geometry, material);
+      points.frustumCulled = false;
+      return { points, positions, life, count, cursor: 0, colorHex };
+    }
+
+    // 위에서 본 외곽선(+y가 차량 앞)을 두께만큼 눌러 실루엣 있는 패널을 만든다.
+    function bodyPlate(points, depth, bevel) {
+      const shape = new THREE.Shape();
+      points.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
+      shape.closePath();
+      const geometry = new THREE.ExtrudeGeometry(shape, {
+        depth,
+        bevelEnabled: bevel > 0,
+        bevelSize: bevel,
+        bevelThickness: bevel,
+        bevelSegments: 3,
+        curveSegments: 4
+      });
+      geometry.rotateX(-Math.PI / 2);
+      geometry.computeVertexNormals();
+      return geometry;
+    }
+
+    function buildWheel(materials, front) {
+      const pivot = new THREE.Group();
+      const spin = new THREE.Group();
+      pivot.add(spin);
+
+      const tireGeo = new THREE.CylinderGeometry(.7, .7, .56, 24);
+      tireGeo.rotateZ(Math.PI / 2);
+      const tire = new THREE.Mesh(tireGeo, materials.tire);
+      tire.castShadow = true;
+      spin.add(tire);
+
+      const rimGeo = new THREE.CylinderGeometry(.45, .45, .58, 20);
+      rimGeo.rotateZ(Math.PI / 2);
+      spin.add(new THREE.Mesh(rimGeo, materials.rim));
+
+      for (let i = 0; i < 6; i++) {
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(.6, .09, .78), materials.rim);
+        spoke.rotation.x = (i / 6) * Math.PI;
+        spin.add(spoke);
+      }
+
+      const hubGeo = new THREE.CylinderGeometry(.14, .14, .62, 12);
+      hubGeo.rotateZ(Math.PI / 2);
+      spin.add(new THREE.Mesh(hubGeo, materials.accent));
+
+      const caliper = new THREE.Mesh(new THREE.BoxGeometry(.14, .4, .26), materials.accent);
+      caliper.position.set(front ? -.02 : .02, .06, -.34);
+      pivot.add(caliper);
+
+      return { pivot, spin };
+    }
+
+    function buildCar() {
+      const root = new THREE.Group();
+      const bodyRoot = new THREE.Group();
+      root.add(bodyRoot);
+      kartVisual.bodyRoot = bodyRoot;
+  kartVisual.wings = [];
+  kartVisual.cowls = [];
+  kartVisual.thrusters = [];
+  kartVisual.sideSkirts = [];
+  kartVisual.armorPanels = [];
+  kartVisual.dorsalFins = [];
+  kartVisual.ventPetals = [];
+  kartVisual.centerThruster = null;
+  kartVisual.accentLights = [];
+  kartVisual.boostTrail = null;
+
+      const hexMap = hexPatternTexture();
+      const carbon = new THREE.MeshStandardMaterial({
+        color: 0x0b0d10, metalness: .55, roughness: .72
+      });
+      const carbonMatte = new THREE.MeshStandardMaterial({
+        color: 0x12151a, metalness: .35, roughness: .88
+      });
+      const gold = new THREE.MeshStandardMaterial({
+        color: 0xc9a24a, metalness: .92, roughness: .28,
+        emissive: 0x3a2808, emissiveIntensity: .35
+      });
+      const cyanNeon = new THREE.MeshStandardMaterial({
+        color: 0x00e8ff, emissive: 0x00d4ff, emissiveIntensity: 2.4,
+        metalness: .25, roughness: .22, map: hexMap
+      });
+      const hexPanel = new THREE.MeshStandardMaterial({
+        color: 0x101418, metalness: .45, roughness: .55,
+        map: hexMap, emissive: 0x003844, emissiveIntensity: 1.1
+      });
+      const glass = new THREE.MeshStandardMaterial({
+        color: 0x061018, metalness: .95, roughness: .05,
+        transparent: true, opacity: .72
+      });
+      const headMat = new THREE.MeshStandardMaterial({
+        color: 0xdffcff, emissive: 0x7ef0ff, emissiveIntensity: 2.8
+      });
+      const tireMat = new THREE.MeshStandardMaterial({
+        color: 0x0a0a0c, metalness: .15, roughness: .95
+      });
+      const rimMat = new THREE.MeshStandardMaterial({
+        color: 0xb8943c, metalness: .9, roughness: .25
+      });
+
+      // ── Insect / Viper 실루엣: 매트 블랙 카본 + 골드 프레임 ───────────────
+      const floor = new THREE.Mesh(bodyPlate([
+        [-1.05, 3.45], [1.05, 3.45], [1.48, 2.4], [1.62, .7], [1.58, -1.2],
+        [1.35, -2.85], [.95, -3.55], [-.95, -3.55], [-1.35, -2.85], [-1.58, -1.2],
+        [-1.62, .7], [-1.48, 2.4]
+      ], .18, .05), carbon);
+      floor.position.y = .28;
+      bodyRoot.add(floor);
+
+      const body = new THREE.Mesh(bodyPlate([
+        [-1.0, 3.55], [1.0, 3.55], [1.42, 2.5], [1.58, .75], [1.52, -1.15],
+        [1.28, -2.9], [.9, -3.65], [-.9, -3.65], [-1.28, -2.9], [-1.52, -1.15],
+        [-1.58, .75], [-1.42, 2.5]
+      ], .52, .12), carbonMatte);
+      body.position.y = .7;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      bodyRoot.add(body);
+
+      const deck = new THREE.Mesh(bodyPlate([
+        [-.78, 3.05], [.78, 3.05], [1.18, 1.9], [1.32, .25], [1.24, -1.45],
+        [1.0, -2.75], [.72, -3.25], [-.72, -3.25], [-1.0, -2.75], [-1.24, -1.45],
+        [-1.32, .25], [-1.18, 1.9]
+      ], .22, .1), carbon);
+      deck.position.y = 1.28;
+      deck.castShadow = true;
+      bodyRoot.add(deck);
+
+      // 육각 발광 사이드 패널
+      kartVisual.neonPanels = [];
+      [-1, 1].forEach(side => {
+        const panel = new THREE.Mesh(
+          new THREE.BoxGeometry(.08, .42, 3.6),
+          hexPanel.clone()
+        );
+        panel.position.set(side * 1.56, .95, -.15);
+        bodyRoot.add(panel);
+        kartVisual.neonPanels.push(panel);
+
+        const goldRail = new THREE.Mesh(new THREE.BoxGeometry(.06, .08, 3.8), gold);
+        goldRail.position.set(side * 1.62, 1.18, -.1);
+        bodyRoot.add(goldRail);
+      });
+
+      const cabin = new THREE.Mesh(bodyPlate([
+        [-.7, 1.05], [.7, 1.05], [.92, .1], [.86, -1.2], [.58, -1.7],
+        [-.58, -1.7], [-.86, -1.2], [-.92, .1]
+      ], .42, .09), glass);
+      cabin.position.y = 1.62;
+      bodyRoot.add(cabin);
+
+      const canopy = new THREE.Mesh(bodyPlate([
+        [-.5, .45], [.5, .45], [.68, -.25], [.55, -1.2], [-.55, -1.2], [-.68, -.25]
+      ], .08, .05), carbon);
+      canopy.position.y = 2.12;
+      bodyRoot.add(canopy);
+
+      // 프론트 바이퍼 노즈 + 골드 프레임
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(1.7, .22, 1.15), carbon);
+      nose.position.set(0, .95, -3.15);
+      bodyRoot.add(nose);
+      const noseGold = new THREE.Mesh(new THREE.BoxGeometry(1.85, .06, .12), gold);
+      noseGold.position.set(0, 1.08, -3.55);
+      bodyRoot.add(noseGold);
+
+      const splitter = new THREE.Mesh(bodyPlate(
+        [[-1.45, .45], [1.45, .45], [1.55, -.35], [-1.55, -.35]], .08, .04
+      ), carbon);
+      splitter.position.set(0, .36, -3.45);
+      bodyRoot.add(splitter);
+
+      [-.95, .95].forEach(x => {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(.55, .14, .1), headMat);
+        lamp.position.set(x, 1.05, -3.58);
+        bodyRoot.add(lamp);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(.4, .04, .08), cyanNeon);
+        strip.position.set(x, .88, -3.6);
+        bodyRoot.add(strip);
+        kartVisual.neonPanels.push(strip);
+      });
+
+      // 보닛 시안 발광 패널
+      const hoodNeon = new THREE.Mesh(new THREE.BoxGeometry(1.05, .05, 1.35), cyanNeon);
+      hoodNeon.position.set(0, 1.42, -1.85);
+      bodyRoot.add(hoodNeon);
+      kartVisual.neonPanels.push(hoodNeon);
+
+      // 리어 디퓨저
+      const diffuser = new THREE.Mesh(new THREE.BoxGeometry(2.8, .3, .9), carbon);
+      diffuser.position.set(0, .45, 3.2);
+      bodyRoot.add(diffuser);
+      [-.9, -.3, .3, .9].forEach(x => {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(.07, .36, .95), gold);
+        fin.position.set(x, .48, 3.2);
+        bodyRoot.add(fin);
+      });
+
+      // 가변 날개 / 플랩 (듀얼 부스터 시 0.15초 개방)
+      kartVisual.flaps = [];
+      [-1, 1].forEach(side => {
+        const hinge = new THREE.Group();
+        hinge.position.set(side * .95, 1.55, 2.85);
+        const flap = new THREE.Mesh(new THREE.BoxGeometry(.95, .06, 1.15), carbon);
+        flap.position.set(side * .38, 0, .38);
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(.98, .03, .08), gold);
+        trim.position.set(side * .38, .05, .92);
+        const neonEdge = new THREE.Mesh(new THREE.BoxGeometry(.78, .025, .06), cyanNeon);
+        neonEdge.position.set(side * .38, .06, .58);
+        hinge.add(flap, trim, neonEdge);
+        kartVisual.neonPanels.push(neonEdge);
+        hinge.userData = {
+          side,
+          closedY: 1.55,
+          openY: 1.62,
+          closedRot: { x: .55, z: side * .08 },
+          openRot: { x: .12, z: side * .32 }
+        };
+        hinge.rotation.x = .55;
+        hinge.rotation.z = side * .08;
+        bodyRoot.add(hinge);
+        kartVisual.flaps.push(hinge);
+      });
+
+      // 센터 플랩 — 듀얼 시 위로 젖힘
+      const centerFlap = new THREE.Group();
+      centerFlap.position.set(0, 1.62, 2.95);
+      const cBlade = new THREE.Mesh(new THREE.BoxGeometry(1.1, .05, .7), carbon);
+      cBlade.position.z = .2;
+      const cTrim = new THREE.Mesh(new THREE.BoxGeometry(1.15, .025, .06), gold);
+      cTrim.position.set(0, .04, .5);
+      const cNeon = new THREE.Mesh(new THREE.BoxGeometry(.85, .02, .04), cyanNeon);
+      cNeon.position.set(0, .05, .28);
+      centerFlap.add(cBlade, cTrim, cNeon);
+      kartVisual.neonPanels.push(cNeon);
+      centerFlap.userData = {
+        closedY: 1.62,
+        openY: 1.72,
+        closedRot: { x: .2, z: 0 },
+        openRot: { x: -.18, z: 0 }
+      };
+      centerFlap.rotation.x = .2;
+      bodyRoot.add(centerFlap);
+      kartVisual.flaps.push(centerFlap);
+
+      const wingBar = new THREE.Mesh(new THREE.BoxGeometry(2.4, .08, .2), gold);
+      wingBar.position.set(0, 1.55, 2.75);
+      bodyRoot.add(wingBar);
+
+      // 대형 원형 링 듀얼 트러스터
+      kartVisual.ringThrusters = [];
+      kartVisual.boostP1Fx = [];
+      kartVisual.boostP2Fx = [];
+      car.flames = [];
+      const glowTex = radialTexture("80,235,255");
+
+      [-.95, .95].forEach((x, idx) => {
+        const thruster = new THREE.Group();
+        thruster.position.set(x, .95, 3.55);
+
+        const mount = new THREE.Mesh(new THREE.CylinderGeometry(.42, .48, .35, 20), carbon);
+        mount.rotation.x = Math.PI / 2;
+        thruster.add(mount);
+
+        const ringOuter = new THREE.Mesh(
+          new THREE.TorusGeometry(.55, .07, 10, 28),
+          gold
+        );
+        ringOuter.rotation.y = Math.PI / 2;
+        thruster.add(ringOuter);
+
+        const ringInner = new THREE.Mesh(
+          new THREE.TorusGeometry(.38, .045, 8, 24),
+          cyanNeon
+        );
+        ringInner.rotation.y = Math.PI / 2;
+        thruster.add(ringInner);
+
+        const plasmaCore = new THREE.Mesh(
+          new THREE.CircleGeometry(.32, 20),
+          new THREE.MeshBasicMaterial({
+            color: 0x7ef7ff, transparent: true, opacity: 0,
+            depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+          })
+        );
+        plasmaCore.position.z = .05;
+        thruster.add(plasmaCore);
+
+        const flame = new THREE.Group();
+        flame.position.z = .2;
+        flame.visible = false;
+        const outer = new THREE.Mesh(
+          new THREE.ConeGeometry(.28, 2.4, 16, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: 0x2ad4ff, transparent: true, opacity: .55,
+            depthWrite: false, blending: THREE.AdditiveBlending
+          })
+        );
+        outer.rotation.x = Math.PI / 2;
+        outer.position.z = 1.2;
+        flame.add(outer);
+        const core = new THREE.Mesh(
+          new THREE.ConeGeometry(.14, 1.4, 12, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: 0xeafcff, transparent: true, opacity: .95,
+            depthWrite: false, blending: THREE.AdditiveBlending
+          })
+        );
+        core.rotation.x = Math.PI / 2;
+        core.position.z = .7;
+        flame.add(core);
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glowTex, color: 0x9ff0ff, transparent: true,
+          opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending
+        }));
+        glow.scale.set(1.8, 1.8, 1);
+        flame.add(glow);
+        flame.userData = { outer, core, glow, plasmaCore };
+        thruster.add(flame);
+
+        const aura = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: radialTexture("180,120,255"), color: 0xc9a0ff,
+          transparent: true, opacity: 0, depthWrite: false,
+          blending: THREE.AdditiveBlending
+        }));
+        aura.scale.set(2.2, 2.2, 1);
+        aura.position.z = .4;
+        thruster.add(aura);
+
+        const side = idx === 0 ? -1 : 1;
+        thruster.userData = {
+          flame, plasmaCore, ringInner, ringOuter, aura, side: idx,
+          baseX: x, openX: x + side * .35,
+          baseZ: 3.55, openZ: 3.85,
+          baseScale: 1, openScale: 1.18
+        };
+        bodyRoot.add(thruster);
+        kartVisual.ringThrusters.push(thruster);
+        car.flames.push(flame);
+        kartVisual.neonPanels.push(ringInner);
+
+        const p1 = createBoostPlasmaSystem(48, 0x4de2ff);
+        p1.points.position.copy(thruster.position);
+        bodyRoot.add(p1.points);
+        kartVisual.boostP1Fx.push(p1);
+
+        const p2 = createBoostPlasmaSystem(56, 0xc06cff);
+        p2.points.position.copy(thruster.position);
+        bodyRoot.add(p2.points);
+        kartVisual.boostP2Fx.push(p2);
+      });
+
+      const boostLight = new THREE.PointLight(0x4de2ff, 0, 28, 2);
+      boostLight.position.set(0, 1.1, 4.2);
+      bodyRoot.add(boostLight);
+      boostFx.light = boostLight;
+
+      // 언더글로우 / 오라
+      const underglow = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.2, 9.2),
+        new THREE.MeshBasicMaterial({
+          map: radialTexture("60,225,255"),
+          transparent: true, opacity: 0, depthWrite: false,
+          blending: THREE.AdditiveBlending
+        })
+      );
+      underglow.rotation.x = -Math.PI / 2;
+      underglow.position.y = .04;
+      bodyRoot.add(underglow);
+      boostFx.underglow = underglow;
+
+      // 드리프트 스파크 ParticleSystem
+      const sparks = createSparkSystem(80);
+      world.add(sparks.points);
+      kartVisual.driftSparkFx = sparks;
+
+      // 바퀴
+      const wheelMats = { tire: tireMat, rim: rimMat, accent: cyanNeon };
+      car.wheels = [];
+      [[-1.64, -2.25, true], [1.64, -2.25, true], [-1.68, 2.35, false], [1.68, 2.35, false]]
+        .forEach(([x, z, front]) => {
+          const wheel = buildWheel(wheelMats, front);
+          wheel.pivot.position.set(x, .7, z);
+          wheel.front = front;
+          bodyRoot.add(wheel.pivot);
+          car.wheels.push(wheel);
+        });
+
+      // 월드 충격파 링 풀
+      const ringGeo = new THREE.TorusGeometry(.55, .06, 8, 28);
+      boostFx.rings = [];
+      for (let i = 0; i < 16; i++) {
+        const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
+          color: 0x5eeaff, transparent: true, opacity: 0,
+          depthWrite: false, blending: THREE.AdditiveBlending
+        }));
+        ring.visible = false;
+        world.add(ring);
+        boostFx.rings.push({ mesh: ring, life: 0 });
+      }
+
+      const boostTrail = createBoostTrailRig();
+      bodyRoot.add(boostTrail.root);
+      kartVisual.boostTrail = boostTrail;
+
+      world.add(root);
+      car.mesh = root;
+      boostFx.auxPods = kartVisual.flaps;
+    }
+
+    function spawnBoostRing() {
+      const slot = boostFx.rings[boostFx.ringCursor % boostFx.rings.length];
+      boostFx.ringCursor++;
+      const forward = getForward(car.angle);
+      const side = boostFx.ringCursor % 2 === 0 ? .82 : -.82;
+      const rightX = Math.cos(car.angle);
+      const rightZ = Math.sin(car.angle);
+      slot.mesh.position.set(
+        car.x - forward.x * 3.9 + rightX * side,
+        .98,
+        car.z - forward.z * 3.9 + rightZ * side
+      );
+      slot.mesh.rotation.set(0, Math.PI - car.angle, 0);
+      slot.mesh.scale.setScalar(.55);
+      slot.mesh.visible = true;
+      slot.life = 1;
+    }
+
+    function clearBoostRings() {
+      boostFx.auxDeploy = 0;
+      kartVisual.transformT = 0;
+      kartVisual.flapOpen = 0;
+      kartVisual.flapTarget = 0;
+      kartVisual.flapTween = 0;
+      kartVisual.dualTriggered = false;
+      kartVisual.shockwavePulse = 0;
+      kartVisual.fovPunch = 0;
+      kartVisual.transformFlash = 0;
+      kartVisual.bodyRoll = 0;
+      updateViperDualTransform(0, false);
+      if (kartVisual.boostTrail) {
+        updateBoostTrailFx(0, false, false, 0, false);
+      }
+      boostFx.rings.forEach(slot => {
+        slot.life = 0;
+        slot.mesh.visible = false;
+        slot.mesh.material.opacity = 0;
+      });
+      if (kartVisual.driftSparkFx) {
+        const fx = kartVisual.driftSparkFx;
+        for (let i = 0; i < fx.count; i++) {
+          fx.life[i] = 0;
+          fx.positions[i * 3 + 1] = -99;
+        }
+        fx.points.geometry.attributes.position.needsUpdate = true;
+      }
+    }
+
+    function spawnDriftSparks(dt) {
+      const fx = kartVisual.driftSparkFx;
+      if (!fx || !active) return;
+      const drifting = !!(car.drifting || car.driftMode) && Math.abs(car.speed) > 8;
+      const forward = getForward(car.angle);
+      const rightX = Math.cos(car.angle);
+      const rightZ = Math.sin(car.angle);
+
+      if (drifting) {
+        const spawnCount = Math.min(6, Math.ceil(28 * dt));
+        for (let n = 0; n < spawnCount; n++) {
+          const i = fx.cursor % fx.count;
+          fx.cursor++;
+          const side = n % 2 === 0 ? -1 : 1;
+          const rear = 2.35;
+          fx.positions[i * 3] =
+            car.x - forward.x * rear + rightX * side * 1.68 +
+            (Math.random() - .5) * .2;
+          fx.positions[i * 3 + 1] = .12 + Math.random() * .1;
+          fx.positions[i * 3 + 2] =
+            car.z - forward.z * rear + rightZ * side * 1.68 +
+            (Math.random() - .5) * .2;
+          fx.velocities[i].x = -forward.x * (2 + Math.random() * 4) +
+            rightX * side * (1 + Math.random() * 3);
+          fx.velocities[i].y = 2 + Math.random() * 5;
+          fx.velocities[i].z = -forward.z * (2 + Math.random() * 4) +
+            rightZ * side * (1 + Math.random() * 3);
+          fx.life[i] = .25 + Math.random() * .2;
+        }
+      }
+
+      for (let i = 0; i < fx.count; i++) {
+        if (fx.life[i] <= 0) {
+          fx.positions[i * 3 + 1] = -99;
+          continue;
+        }
+        fx.life[i] -= dt;
+        fx.positions[i * 3] += fx.velocities[i].x * dt;
+        fx.positions[i * 3 + 1] += fx.velocities[i].y * dt;
+        fx.positions[i * 3 + 2] += fx.velocities[i].z * dt;
+        fx.velocities[i].y -= 18 * dt;
+      }
+      fx.points.geometry.attributes.position.needsUpdate = true;
+      fx.points.material.opacity = drifting ? .95 : .55;
+    }
+
+    function updatePlasmaSystem(system, activeEmit, dt, scale = 1) {
+      if (!system) return;
+      if (activeEmit) {
+        const n = Math.min(4, Math.ceil(40 * dt * scale));
+        for (let k = 0; k < n; k++) {
+          const i = system.cursor % system.count;
+          system.cursor++;
+          system.positions[i * 3] = (Math.random() - .5) * .35;
+          system.positions[i * 3 + 1] = (Math.random() - .5) * .35;
+          system.positions[i * 3 + 2] = .3 + Math.random() * 1.8 * scale;
+          system.life[i] = .18 + Math.random() * .2;
+        }
+      }
+      for (let i = 0; i < system.count; i++) {
+        if (system.life[i] <= 0) {
+          system.positions[i * 3 + 1] = -99;
+          continue;
+        }
+        system.life[i] -= dt;
+        system.positions[i * 3 + 2] += (4.5 + scale * 3) * dt;
+        system.positions[i * 3] *= 1 + dt * .8;
+        system.positions[i * 3 + 1] *= 1 + dt * .8;
+      }
+      system.points.geometry.attributes.position.needsUpdate = true;
+      system.points.material.size = .28 + scale * .18;
+      system.points.material.opacity = activeEmit ? .8 : 0;
+      system.points.visible = activeEmit || system.life.some(v => v > 0);
+    }
+
+    // Kart Visual & VFX Controller — 물리 상태 머신과 동기화
+    function updateCarFx(dt) {
+      if (!car.mesh || !kartVisual.bodyRoot) return;
+      boostFx.time += dt;
+
+      const phase1 = car.boostPhase === VehicleState.Boost_Phase1;
+      const phase2 = car.boostPhase === VehicleState.Boost_Phase2_Dual;
+      const isBoosterActive = !!(car.boostPhase || car.momentBoostTimer > 0);
+      const boosting = isBoosterActive;
+      const drifting = !!(car.drifting || car.driftMode);
+
+      if (!phase2) kartVisual.dualTriggered = false;
+
+      // Viper 듀얼: 플랩 + 링 트러스터 전개
+      updateViperDualTransform(dt, phase2);
+      const deploy = kartVisual.flapOpen;
+
+      // Body Roll (Grip 조향 틸트) — 공중에서는 Pitch/Roll 강제 로킹
+      if (!car.isGrounded) {
+        kartVisual.bodyRoll = 0;
+        kartVisual.bodyRoot.rotation.z = 0;
+        kartVisual.bodyRoot.rotation.x = 0;
+      } else {
+        const leanRad = VisualConfig.leanAngle * Math.PI / 180;
+        const rollTarget = -car.steerVisual * leanRad *
+          (drifting ? 1.15 : 1) *
+          THREE.MathUtils.clamp(Math.abs(car.speed) / 40, 0, 1);
+        kartVisual.bodyRoll += (rollTarget - kartVisual.bodyRoll) *
+          (1 - Math.exp(-10 * dt));
+        kartVisual.bodyRoot.rotation.z = kartVisual.bodyRoll;
+        kartVisual.bodyRoot.rotation.x =
+          drifting ? -Math.abs(car.steerVisual) * .03 : kartVisual.bodyRoll * -.08;
+      }
+
+      const target = boostFx.target;
+      const rate = target > boostFx.level ? 24 : 8;
+      boostFx.level += (target - boostFx.level) * (1 - Math.exp(-rate * dt));
+      const level = boostFx.level;
+      const dualScale = phase2 ? 1.85 : 1;
+
+      // 링 트러스터 플라즈마 / 화염 / 오라 (바이퍼)
+      kartVisual.ringThrusters.forEach((thruster, i) => {
+        const { flame, plasmaCore, ringInner, ringOuter, aura } = thruster.userData;
+        const active = level > .02 && (phase1 || phase2 || !!car.momentBoostTimer);
+        flame.visible = active;
+        if (flame.visible) {
+          const flicker = .85 + Math.sin(boostFx.time * 44 + i * 2.1) * .1;
+          const stretch =
+            (.22 + level * (phase1 ? .55 : .85)) * flicker * dualScale;
+          const { outer, core, glow } = flame.userData;
+          outer.material.color.setHex(phase2 ? 0xa070ff : 0x2ad4ff);
+          core.material.color.setHex(phase2 ? 0xffedff : 0xeafcff);
+          glow.material.color.setHex(phase2 ? 0xd6b4ff : 0x9ff0ff);
+          const outerWidth = (.7 + level * .28) * (phase2 ? 1.25 : 1);
+          outer.scale.set(outerWidth, stretch, outerWidth);
+          outer.position.z = .9 * stretch;
+          outer.material.opacity = .42 * level * (phase2 ? 1.1 : .85);
+          const coreStretch = stretch * .78;
+          core.scale.set(.65 + level * .25, coreStretch, .65 + level * .25);
+          core.position.z = .55 * coreStretch;
+          core.material.opacity = .9 * level;
+          const glowSize = (1.1 + level * 1.1) * flicker * dualScale;
+          glow.scale.set(glowSize, glowSize, 1);
+          glow.material.opacity = .7 * level;
+        }
+        plasmaCore.material.opacity =
+          level * (.35 + deploy * .4 + (phase2 ? .25 : 0));
+        plasmaCore.material.color.setHex(phase2 ? 0xe0c0ff : 0x7ef7ff);
+        if (ringInner && ringInner.material.emissiveIntensity !== undefined) {
+          ringInner.material.emissiveIntensity =
+            1.1 + level * 2.2 * dualScale + deploy * 1.2;
+        }
+        if (ringOuter && ringOuter.material.emissiveIntensity !== undefined) {
+          ringOuter.material.emissiveIntensity = .5 + level * .8 + deploy * .6;
+        }
+        aura.material.opacity = phase2
+          ? level * .7
+          : level * (.12 + deploy * .25);
+        aura.scale.setScalar(
+          (2 + level * .8) * dualScale *
+          (.9 + Math.sin(boostFx.time * 18 + i) * .08)
+        );
+        // 파티클 노즐 위치 동기화
+        if (kartVisual.boostP1Fx[i]) {
+          kartVisual.boostP1Fx[i].points.position.copy(thruster.position);
+        }
+        if (kartVisual.boostP2Fx[i]) {
+          kartVisual.boostP2Fx[i].points.position.copy(thruster.position);
+        }
+      });
+
+      kartVisual.boostP1Fx.forEach(sys => {
+        updatePlasmaSystem(
+          sys,
+          phase1 || (!!car.momentBoostTimer && !phase2),
+          dt,
+          .7
+        );
+        if (sys.points.material) {
+          sys.points.material.opacity =
+            phase1 ? .6 : (boosting && !phase2 ? .35 : 0);
+        }
+      });
+      kartVisual.boostP2Fx.forEach(sys => {
+        updatePlasmaSystem(sys, phase2 && deploy > .2, dt, 1.15);
+        if (sys.points.material) {
+          sys.points.material.opacity = phase2 ? .7 : 0;
+        }
+      });
+
+      // 3D 부스터 빔 — Phase1 양측 / Phase2 중앙+플레어
+      updateBoostTrailFx(
+        dt,
+        phase1,
+        phase2,
+        level,
+        !!car.momentBoostTimer && !phase1 && !phase2
+      );
+
+      if (boostFx.light) {
+        boostFx.light.color.setHex(phase2 ? 0xa66cff : 0x4de2ff);
+        boostFx.light.intensity =
+          level * (phase1 ? 22 : 16) * dualScale +
+          boostFx.flash * 28 +
+          deploy * 10;
+        boostFx.light.distance = 16 + level * 9 + deploy * 4;
+      }
+      boostFx.flash = Math.max(0, boostFx.flash - dt * 3.8);
+      kartVisual.shockwavePulse = Math.max(0, kartVisual.shockwavePulse - dt * 2.6);
+      kartVisual.fovPunch = Math.max(0, kartVisual.fovPunch - dt * 1.5);
+      kartVisual.transformFlash = Math.max(0, kartVisual.transformFlash - dt * 2.0);
+
+      if (boostFx.underglow) {
+        const driftGlow = drifting ? .2 : 0;
+        const glowAmount = Math.max(
+          driftGlow,
+          level * (phase1 ? .42 : .3) +
+            kartVisual.transformFlash * .5 +
+            deploy * .35
+        );
+        boostFx.underglow.material.opacity +=
+          (glowAmount - boostFx.underglow.material.opacity) *
+          (1 - Math.exp(-9 * dt));
+        boostFx.underglow.material.color.setHex(
+          phase2 || kartVisual.transformFlash > .2
+            ? 0xb55cff
+            : phase1
+              ? 0x3ce4ff
+              : drifting && level < .3
+                ? 0xff9a3c
+                : 0x3ce4ff
+        );
+        boostFx.underglow.scale.setScalar(
+          1 +
+            kartVisual.shockwavePulse * .5 +
+            kartVisual.transformFlash * .3 +
+            deploy * .25 +
+            (phase1 ? .08 : 0)
+        );
+      }
+
+      // 듀얼 플랩 전개 순간 가벼운 킥
+      if (kartVisual.bodyRoot) {
+        if (kartVisual.transformFlash > 0.05) {
+          kartVisual.bodyRoot.position.y =
+            kartVisual.transformFlash * Math.sin(boostFx.time * 50) * .02;
+        } else {
+          kartVisual.bodyRoot.position.y = 0;
+        }
+      }
+
+      kartVisual.neonPanels.forEach((panel, i) => {
+        if (!panel.material || panel.material.emissiveIntensity === undefined) return;
+        const pulse = 1.1 + Math.sin(boostFx.time * 6 + i) * .25 +
+          level * (phase1 ? .9 : phase2 ? 1.4 : .4) +
+          (drifting ? .35 : 0) +
+          kartVisual.transformFlash * 2 +
+          deploy * 1.1;
+        panel.material.emissiveIntensity = pulse;
+        if (panel.material.emissive) {
+          panel.material.emissive.setHex(
+            phase2 || kartVisual.transformFlash > .12
+              ? (i % 2 ? 0xb48cff : 0x5ae8ff)
+              : 0x00d4ff
+          );
+        }
+      });
+
+      // 충격파 링 — Phase1 약하게, Dual에서 강하게
+      if (level > .35 && active && (phase1 || phase2)) {
+        boostFx.ringTimer -= dt;
+        if (boostFx.ringTimer <= 0) {
+          boostFx.ringTimer = phase2 ? .08 : .18;
+          spawnBoostRing();
+        }
+      } else {
+        boostFx.ringTimer = 0;
+      }
+
+      boostFx.rings.forEach(slot => {
+        if (slot.life <= 0) return;
+        slot.mesh.material.color.setHex(phase2 ? 0xc06cff : 0x5eeaff);
+        slot.life -= dt * 2.2;
+        if (slot.life <= 0) {
+          slot.mesh.visible = false;
+          slot.mesh.material.opacity = 0;
+          return;
+        }
+        const grow = 1 - slot.life;
+        slot.mesh.scale.setScalar(.4 + grow * 1.6);
+        slot.mesh.material.opacity = slot.life * .22;
+      });
+
+      spawnDriftSparks(dt);
+
+      // 전륜 Yaw 조향 + 휠 스핀
+      const spin = (car.speed / .7) * dt;
+      car.wheels.forEach(wheel => {
+        wheel.spin.rotation.x -= spin;
+        if (wheel.front) {
+          wheel.pivot.rotation.y = -car.steerVisual * (drifting ? .68 : .45);
+        } else {
+          wheel.pivot.rotation.y = 0;
+        }
+      });
+    }
+
+    // 모서리가 둥근 사각형 내부 판정
+    function inRoundedRect(x, z, halfExt, cornerR) {
+      const ax = Math.abs(x);
+      const az = Math.abs(z);
+      const s = Math.max(0, halfExt - cornerR);
+      if (ax <= s && az <= halfExt) return true;
+      if (az <= s && ax <= halfExt) return true;
+      if (ax > s && az > s) {
+        const dx = ax - s;
+        const dz = az - s;
+        return dx * dx + dz * dz <= cornerR * cornerR;
+      }
+      return false;
+    }
+
+    function onRoad(x, z) {
+      return (
+        inRoundedRect(x, z, TRACK.outer, TRACK.cornerOuter) &&
+        !inRoundedRect(x, z, TRACK.inner, TRACK.cornerInner)
+      );
+    }
+
+    function getForward(angle) {
+      // 기존 (sin, -cos)의 반대 방향
+      return {
+        x: -Math.sin(angle),
+        z: Math.cos(angle)
+      };
+    }
+
+    function angleDelta(from, to) {
+      let delta = to - from;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      return delta;
+    }
+
+    function resetCar() {
+      car.x = 0;
+      car.z = TRACK.half;
+      car.y = XEngine.groundY;
+      car.vy = 0;
+      car.isGrounded = true;
+      car.pitch = 0;
+      car.roll = 0;
+      car.angle = Math.PI / 2;
+      car.vx = 0;
+      car.vz = 0;
+      car.speed = 0;
+      car.boostTimer = 0;
+      car.boostElapsed = 0;
+      car.boostLaunchTimer = 0;
+      car.boostSpeedRamp = 0;
+      car.boostEntrySpeed = 0;
+      car.boostPhase = null;
+      car.driveState = VehicleState.Grip;
+      car.vehicleState = VehicleState.Grip;
+      car.auxBoostTriggered = false;
+      car.auxBoostActive = false;
+      car.auxBoostPower = 0;
+      car.dualArmed = true;
+      car.boosting = false;
+      car.drifting = false;
+      car.driftMode = false;
+      car.driftSteer = 0;
+      car.driftTime = 0;
+      car.driftPhase = "normal";
+      car.driftPhaseTime = 0;
+      car.driftCharge = 0;
+      car.exitThrust = 0;
+      car.driftKickTimer = 0;
+      car.counterSteerTime = 0;
+      car.overDriftTime = 0;
+      car.straightExitTime = 0;
+      car.recoveryTimer = 0;
+      car.snapTimer = 0;
+      car.isShortDrift = false;
+      car.exitStartYawRate = 0;
+      car.exitStartLateralGrip = XEngine.lateralGripDrift;
+      car.exitAlignVel = 0;
+      car.traction = XEngine.gripTraction;
+      car.escapeBoostTimer = 0;
+      car.escapeBoostBudget = 0;
+      car.escapeBoostRate = 0;
+      car.gripBlend = 1;
+      car.yawRate = 0;
+      car.yawAccel = 0;
+      car.steeringInput = 0;
+      car.steerVel = 0;
+      car.tokTokiActive = false;
+      car.tokTapQueued = 0;
+      car.tokCooldown = 0;
+      car.tokPulse = 0;
+      car.momentBoostReady = 0;
+      car.momentBoostTimer = 0;
+      setFlames(false);
+    }
+
+    function getInput() {
+      // 가속/조향 입력 (전진 벡터 자체를 반대로 써서 방향 반전)
+      const throttle = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+      const steer = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+      return { throttle, steer };
+    }
+
+    function setFlames(on, power = 1) {
+      boostFx.target = on ? power : 0;
+      if (!on) return;
+      // 점화 순간 한 번만 섬광을 준다.
+      if (boostFx.level < .2) boostFx.flash = 1;
+    }
+
+    function getThrustDirection(trajectoryBlend = .65) {
+      const forward = getForward(car.angle);
+      const velocity = Math.hypot(car.vx, car.vz);
+      const inDrift =
+        car.drifting || car.driveState === VehicleState.Drift;
+      if (!inDrift || velocity < 2) return forward;
+
+      const forwardSpeed = car.vx * forward.x + car.vz * forward.z;
+      const sign = forwardSpeed < 0 ? -1 : 1;
+      let x = THREE.MathUtils.lerp(
+        forward.x,
+        car.vx / velocity * sign,
+        trajectoryBlend
+      );
+      let z = THREE.MathUtils.lerp(
+        forward.z,
+        car.vz / velocity * sign,
+        trajectoryBlend
+      );
+      const length = Math.hypot(x, z) || 1;
+      return { x: x / length, z: z / length };
+    }
+
+    // 부스터 사용 / 부연(연속 부스터): 타이머 0으로 리셋 → Phase1부터 재시작
+    function useBoost() {
+      if (!active || car.boostStock <= 0) return;
+
+      const chaining = !!car.boostPhase;
+      car.boostStock--;
+
+      // 부연 시 Phase1부터 재시작 + 듀얼 반드시 재장전
+      car.boostElapsed = 0;
+      car.boostTimer = XEngine.totalBoostDuration;
+      car.boostLaunchTimer = chaining ? 0.28 : 0.55;
+      car.boostPhase = VehicleState.Boost_Phase1;
+      car.dualArmed = true;
+      car.auxBoostTriggered = false;
+      car.auxBoostActive = false;
+      car.auxBoostPower = 0;
+      kartVisual.dualTriggered = false;
+      // 부연 시 플랩 닫고 Phase1부터 — 듀얼에서 다시 개방
+      kartVisual.flapTarget = 0;
+      if (chaining) {
+        kartVisual.flapOpen = Math.min(kartVisual.flapOpen, 0.2);
+        kartVisual.transformFlash = 0;
+      }
+
+      beginBoostSpeedRamp();
+      const forward = getThrustDirection(.68);
+      const speed = Math.hypot(car.vx, car.vz);
+      const launchScale = THREE.MathUtils.clamp(speed / 70, 0.35, 1);
+      const launch = (chaining
+        ? XEngine.boostLaunchImpulse * .35
+        : XEngine.boostLaunchImpulse) * launchScale;
+      car.vx += forward.x * launch;
+      car.vz += forward.z * launch;
+      boostFx.flash = chaining ? .7 : 1;
+      car.momentBoostTimer = 0;
+      car.boosting = true;
+      syncVehicleState();
+      setFlames(true, 1);
+    }
+
+    // Phase1 → Phase2(듀얼) 전환: 임펄스 + 파라곤 X 가변
+    function triggerDualBooster() {
+      if (car.boostPhase !== VehicleState.Boost_Phase1) return;
+      if (!car.dualArmed || car.auxBoostTriggered) return;
+      car.dualArmed = false;
+      car.boostPhase = VehicleState.Boost_Phase2_Dual;
+      beginBoostSpeedRamp();
+      const forward = getThrustDirection(.55);
+      const speed = Math.hypot(car.vx, car.vz);
+      // 저속에서는 듀얼 임펄스 완화 (튀어나감 방지)
+      const impulseScale = THREE.MathUtils.clamp(speed / 90, 0.4, 1);
+      const impulse = XEngine.dualImpulse * impulseScale;
+      car.vx += forward.x * impulse;
+      car.vz += forward.z * impulse;
+      onDualBoosterTriggered();
+      syncVehicleState();
+    }
+
+    // 최고속도 근처까지 적당히, 근처(~82%+)에서는 가속이 거의 0
+    function accelFalloff(speedRatio) {
+      const r = THREE.MathUtils.clamp(speedRatio, 0, 1);
+      if (r < 0.78) {
+        return Math.pow(1 - r * 0.68, 1.35);
+      }
+      const t = (r - 0.78) / 0.22;
+      const mid = Math.pow(1 - 0.78 * 0.68, 1.35);
+      return mid * Math.pow(1 - t, 3.6);
+    }
+
+    function useMomentBoost() {
+      if (!active || car.momentBoostReady <= 0 || car.boostPhase) return;
+      car.momentBoostReady = 0;
+      car.momentBoostTimer = 0.32;
+      boostFx.flash = 1;
+      const forward = getThrustDirection(.82);
+      car.vx += forward.x * 10;
+      car.vz += forward.z * 10;
+      car.boosting = true;
+      setFlames(true, 1);
+    }
+
+    function updatePhysicsKart(dt) {
+      if (!active) {
+        setFlames(false);
+        return;
+      }
+
+      const { throttle, steer } = getInput();
+      // 방향키 입력은 거의 즉시 반영 (방향 전환 딜레이 제거)
+      const prevSteer = car.steeringInput;
+      if (
+        Math.abs(steer) > 0.05 &&
+        Math.sign(steer) !== Math.sign(prevSteer) &&
+        Math.abs(prevSteer) > 0.05
+      ) {
+        car.steeringInput = steer;
+      } else {
+        car.steeringInput = THREE.MathUtils.lerp(
+          car.steeringInput,
+          steer,
+          1 - Math.exp(-55 * dt)
+        );
+      }
+      const steerFlipped =
+        Math.abs(steer) > 0.05 &&
+        Math.sign(steer) !== Math.sign(prevSteer) &&
+        Math.abs(prevSteer) > 0.05;
+      // Dual booster KEEP — 연속 사용 시 dualArmed로 재장전
+      if (car.boostPhase) {
+        car.boostElapsed += dt;
+        car.boostTimer = Math.max(
+          0,
+          XEngine.totalBoostDuration - car.boostElapsed
+        );
+        if (
+          car.boostPhase === VehicleState.Boost_Phase1 &&
+          car.dualArmed &&
+          !car.auxBoostTriggered &&
+          car.boostElapsed >= XEngine.dualBoostTriggerTime
+        ) {
+          triggerDualBooster();
+        }
+        if (car.boostElapsed >= XEngine.totalBoostDuration) {
+          car.boostPhase = null;
+          car.boostElapsed = 0;
+          car.boostTimer = 0;
+          car.dualArmed = true;
+          car.auxBoostActive = false;
+          car.auxBoostTriggered = false;
+          car.auxBoostPower = 0;
+        }
+      } else {
+        car.auxBoostActive = false;
+      }
+
+      car.boostLaunchTimer = Math.max(0, car.boostLaunchTimer - dt);
+      car.momentBoostTimer = Math.max(0, car.momentBoostTimer - dt);
+      car.momentBoostReady = Math.max(0, car.momentBoostReady - dt);
+      car.tokCooldown = Math.max(0, car.tokCooldown - dt);
+      car.tokPulse *= Math.exp(-6.5 * dt);
+      const mainBoosting = !!car.boostPhase;
+      const momentBoosting = car.momentBoostTimer > 0;
+      if (!mainBoosting) car.tokPulse = 0;
+
+      const auxiliaryBoosting =
+        car.boostPhase === VehicleState.Boost_Phase2_Dual;
+      const auxPowerTarget = auxiliaryBoosting ? 1 : 0;
+      const auxPowerResponse = auxiliaryBoosting ? 1.9 : 5;
+      car.auxBoostPower += (auxPowerTarget - car.auxBoostPower) *
+        (1 - Math.exp(-auxPowerResponse * dt));
+      const auxPower = car.auxBoostPower;
+      car.boosting = mainBoosting || momentBoosting;
+      const maxSpeed = getTopSpeed();
+      let { x: fwdX, z: fwdZ } = getForward(car.angle);
+      let rightX = Math.cos(car.angle);
+      let rightZ = Math.sin(car.angle);
+      let velocity = Math.hypot(car.vx, car.vz);
+      let forwardSpeed = car.vx * fwdX + car.vz * fwdZ;
+
+      // Shift: 드리프트 진입. 반대키 길게=탈출 / Shift 홀드+반대키=반대 드리프트
+      const wasDrifting = car.drifting;
+      const driftKeyHeld = !!(keys.ShiftLeft || keys.ShiftRight);
+      if (
+        car.driftMode &&
+        car.driftSteer === 0 &&
+        Math.abs(steer) > 0.2
+      ) {
+        car.driftSteer = Math.sign(steer);
+      }
+
+      let counterSteering =
+        car.driftMode &&
+        car.driftSteer !== 0 &&
+        steer * car.driftSteer < -0.1;
+      if (counterSteering) {
+        car.counterSteerTime += dt;
+        if (driftKeyHeld) {
+          // 드리프트키 홀드 + 반대키 → 반대 드리프트 전환
+          if (car.counterSteerTime >= 0.08) {
+            const nextDirection = Math.sign(steer);
+            car.driftSteer = nextDirection;
+            car.driftKickTimer = 0.16;
+            car.yawRate =
+              THREE.MathUtils.lerp(car.yawRate, nextDirection * 0.55, 0.55);
+            car.counterSteerTime = 0;
+            counterSteering = false;
+          }
+        } else if (car.counterSteerTime >= 0.06) {
+          // 반대키로 빠르게 드리프트 탈출
+          releaseDriftMode(true);
+          car.counterSteerTime = 0;
+          counterSteering = false;
+        }
+      } else {
+        car.counterSteerTime = 0;
+      }
+
+      // 차체 방향과 실제 이동 방향이 약 55° 이상 벌어진 상태가
+      // 지속되면 스핀 전에 드리프트를 자동 해제한다.
+      const currentLateralSpeed = car.vx * rightX + car.vz * rightZ;
+      const slipAngle = Math.abs(
+        Math.atan2(currentLateralSpeed, Math.max(Math.abs(forwardSpeed), 0.1))
+      );
+      if (car.driftMode && wasDrifting && slipAngle > 0.96) {
+        car.overDriftTime += dt;
+        if (car.overDriftTime >= 0.16) {
+          releaseDriftMode();
+        }
+      } else {
+        car.overDriftTime = Math.max(0, car.overDriftTime - dt * 2);
+      }
+
+      // 조향을 놓고 가속해 차체와 이동 방향이 15° 이내로
+      // 정렬된 상태가 유지될 때만 직진 탈출로 판정한다.
+      const drivingStraight =
+        car.driftMode && wasDrifting &&
+        throttle > 0 && Math.abs(steer) <= 0.15 &&
+        slipAngle < 0.26;
+      if (drivingStraight) {
+        car.straightExitTime += dt;
+        if (car.straightExitTime >= 0.18) {
+          releaseDriftMode();
+        }
+      } else {
+        car.straightExitTime = 0;
+      }
+
+      const enteringDrift =
+        car.driftMode && !wasDrifting &&
+        Math.abs(car.driftSteer) > 0 && forwardSpeed > 12;
+      if (enteringDrift) {
+        // 진입 킥 — 부스터 중에는 약하게 (튀어나감 방지)
+        car.driftKickTimer = 0.18;
+        const kickPower = mainBoosting ? 0.28 : momentBoosting ? 0.48 : 0.72;
+        car.yawRate += car.driftSteer * kickPower;
+        const outKick = Math.min(velocity, 120) * (mainBoosting ? .05 : .1);
+        car.vx -= rightX * car.driftSteer * outKick;
+        car.vz -= rightZ * car.driftSteer * outKick;
+        car.recoveryTimer = 0;
+      }
+      car.driftKickTimer = Math.max(0, car.driftKickTimer - dt);
+      car.recoveryTimer = Math.max(0, car.recoveryTimer - dt);
+
+      car.drifting =
+        car.driftMode && forwardSpeed > 2 &&
+        (wasDrifting || Math.abs(car.driftSteer) > 0 || Math.abs(steer) > 0.2);
+
+      // 부스트 드리프트 중 진행 방향과 같은 조향을 짧게 다시 누르면
+      // 카트라이더식 톡톡이 펄스를 만든다. 반대 조향은 기존 탈출 판정을 유지한다.
+      if (
+        mainBoosting &&
+        car.drifting &&
+        car.tokTapQueued === Math.sign(car.driftSteer) &&
+        car.tokCooldown <= 0
+      ) {
+        car.tokPulse = Math.min(1.75, car.tokPulse + .82);
+        car.tokCooldown = .105;
+        boostFx.flash = Math.max(boostFx.flash, .16);
+      }
+      car.tokTapQueued = 0;
+
+      if (car.drifting) {
+        car.driftTime += dt;
+      } else if (wasDrifting) {
+        if (car.driftTime >= 0.25) {
+          car.momentBoostReady = 0.5;
+        }
+        car.driftTime = 0;
+        if (!car.driftMode) {
+          car.driftSteer = 0;
+          skidPrevLeft = null;
+          skidPrevRight = null;
+        }
+      }
+
+      // 끌기 유지: 키를 떼면 약하게 지속 / Shift 홀드+조향은 풀 입력
+      const coastingDrift =
+        car.drifting && Math.abs(steer) <= 0.2;
+      const activeDriftSteer =
+        car.drifting && driftKeyHeld && Math.abs(steer) > 0.2;
+      const driftControl = coastingDrift
+        ? car.driftSteer * 0.22
+        : steer;
+
+      // 엔진/브레이크 — 최고속도 근처까지 적당히, 근처에서는 가속 거의 0
+      const speedRatio = THREE.MathUtils.clamp(velocity / maxSpeed, 0, 1);
+      const falloff = accelFalloff(speedRatio);
+      // 드리프트 추력은 궤적 방향으로 — 저속·고각도에서 차체추력 팝 방지
+      const thrustDir = car.drifting
+        ? getThrustDirection(.82)
+        : { x: fwdX, z: fwdZ };
+      const thrustX = thrustDir.x;
+      const thrustZ = thrustDir.z;
+      if (throttle > 0) {
+        const engineBase = mainBoosting
+          ? 92 + 14 * auxPower
+          : momentBoosting
+            ? 88
+            : 74;
+        const engine = engineBase * (.035 + falloff * .965);
+        car.vx += thrustX * engine * dt;
+        car.vz += thrustZ * engine * dt;
+      } else if (throttle < 0) {
+        // 전진 속도가 남아 있으면 제동 → 거의 정지 후 후진
+        if (forwardSpeed > 0.6) {
+          const brakeScale = Math.max(0, 1 - 4.5 * dt);
+          car.vx *= brakeScale;
+          car.vz *= brakeScale;
+        } else {
+          // 후진 구동 (차체 후방) — 최고 후진속도 제한
+          const reverseSpeed = Math.max(0, -forwardSpeed);
+          const reverseFalloff = Math.pow(
+            1 - THREE.MathUtils.clamp(reverseSpeed / 55, 0, 1),
+            1.4
+          );
+          const reverseForce = 78 * (.2 + reverseFalloff * .8);
+          car.vx -= fwdX * reverseForce * dt;
+          car.vz -= fwdZ * reverseForce * dt;
+        }
+      }
+
+      // 부스터 추력도 동일 곡선 — 후진 중에는 전방 추력 금지
+      if ((mainBoosting || momentBoosting) && throttle >= 0) {
+        const boostPeak = mainBoosting ? 56 + 14 * auxPower : 34;
+        const launchDuration = .55;
+        const launchRatio = THREE.MathUtils.clamp(
+          car.boostLaunchTimer / launchDuration,
+          0,
+          1
+        );
+        const lowSpeedLaunchCut = THREE.MathUtils.clamp(velocity / 60, 0.2, 1);
+        const launchPunch = mainBoosting
+          ? 70 * launchRatio * launchRatio *
+            (car.drifting ? .18 : 1) *
+            lowSpeedLaunchCut
+          : 0;
+        const boostForce = boostPeak * falloff + launchPunch * falloff;
+        car.vx += thrustX * boostForce * dt;
+        car.vz += thrustZ * boostForce * dt;
+      }
+
+      velocity = Math.hypot(car.vx, car.vz);
+      forwardSpeed = car.vx * fwdX + car.vz * fwdZ;
+      // 후진 입력/후진 속도면 direction=-1 (궤적 정렬이 후진을 지우지 않게)
+      const reverseGear =
+        !car.drifting && throttle < 0 && forwardSpeed < 1;
+      const direction = forwardSpeed < -0.2 || reverseGear ? -1 : 1;
+
+      // 카트라이더식 아케이드 모델: 차체 방향과 실제 이동 방향을
+      // 분리한다. 드리프트에서는 차체가 먼저 돌고 궤적이 늦게 따라와
+      // 후륜이 흐르며, 카운터 조향은 둘을 부드럽게 다시 정렬한다.
+      let moveAngle = car.angle;
+      if (velocity > 0.2) {
+        moveAngle = Math.atan2(-car.vx, car.vz);
+        if (direction < 0) moveAngle += Math.PI;
+      }
+      const turnInput = car.drifting
+        ? driftControl
+        : car.steeringInput;
+
+      // ── 속도별 꺾임 곡선 ────────────────────────────────────────────────
+      // speedT 0=저속(잘 꺾임) → 1=고속/부스터(덜 꺾임)
+      // activeDriftSteer(Shift 홀드+조향): 고속에서도 꺾임 유지
+      // coastingDrift(끌기): 기존처럼 고속에서 약함
+      const boostDriftCombo = mainBoosting && car.drifting;
+      const refSpeed = Math.max(maxSpeed, XEngine.baseTopSpeed, 1);
+      const speedT = THREE.MathUtils.clamp(velocity / refSpeed, 0, 1.2);
+      const speedCurve = smoothstep01(Math.min(speedT, 1));
+      // 끌기일 때만 고속 감쇠, 홀드 조향은 고속 감쇠를 거의 무시
+      const steerSpeedCurve = activeDriftSteer
+        ? speedCurve * 0.28
+        : speedCurve;
+
+      let turnLow;
+      let turnHigh;
+      let yawCapLow;
+      let yawCapHigh;
+      if (activeDriftSteer && boostDriftCombo) {
+        turnLow = XEngine.activeBoostDriftSteerAtLowSpeed;
+        turnHigh = XEngine.activeBoostDriftSteerAtHighSpeed;
+        yawCapLow = 2.55;
+        yawCapHigh = 2.15;
+      } else if (activeDriftSteer && car.drifting) {
+        turnLow = XEngine.activeDriftSteerAtLowSpeed;
+        turnHigh = XEngine.activeDriftSteerAtHighSpeed;
+        yawCapLow = 2.7;
+        yawCapHigh = 2.25;
+      } else if (boostDriftCombo) {
+        turnLow = XEngine.boostDriftSteerAtLowSpeed;
+        turnHigh = XEngine.boostDriftSteerAtHighSpeed;
+        yawCapLow = 1.7;
+        yawCapHigh = 0.95;
+      } else if (car.drifting) {
+        turnLow = XEngine.driftSteerAtLowSpeed;
+        turnHigh = XEngine.driftSteerAtHighSpeed;
+        yawCapLow = 2.4;
+        yawCapHigh = 1.35;
+      } else {
+        turnLow = XEngine.steerAtLowSpeed;
+        turnHigh = XEngine.steerAtHighSpeed;
+        yawCapLow = 1.25;
+        yawCapHigh = 0.72;
+      }
+
+      let baseTurnRate = THREE.MathUtils.lerp(turnLow, turnHigh, steerSpeedCurve);
+      // 초저속: 최소 조향 보장 / 정지 근처는 억제
+      if (velocity < XEngine.minSpeedToTurn) {
+        baseTurnRate *= car.drifting
+          ? XEngine.minDriftTurnRatio
+          : THREE.MathUtils.clamp(velocity / XEngine.minSpeedToTurn, 0, 1);
+      }
+      // 부스터만(드리프트 없음)일 때도 고속 꺾임 소폭 억제
+      if (mainBoosting && !car.drifting) {
+        baseTurnRate *= THREE.MathUtils.lerp(0.92, 0.78, speedCurve);
+      } else if (momentBoosting && !car.drifting) {
+        baseTurnRate *= 0.88;
+      }
+
+      const turnRate = baseTurnRate;
+      const targetYaw = turnInput * turnRate * direction;
+      let yawResponse = activeDriftSteer
+        ? THREE.MathUtils.lerp(28, 22, steerSpeedCurve)
+        : boostDriftCombo
+          ? THREE.MathUtils.lerp(20, 14, speedCurve)
+          : car.drifting
+            ? THREE.MathUtils.lerp(26, 18, speedCurve)
+            : THREE.MathUtils.lerp(38, 28, speedCurve);
+      // 좌↔우 전환 직후 요잉을 바로 따라가게
+      if (steerFlipped && !car.drifting) {
+        yawResponse = Math.max(yawResponse, 48);
+        car.yawRate = THREE.MathUtils.lerp(car.yawRate, targetYaw, 0.72);
+      }
+      car.yawRate = THREE.MathUtils.lerp(
+        car.yawRate,
+        targetYaw,
+        1 - Math.exp(-yawResponse * dt)
+      );
+      const yawCap = THREE.MathUtils.lerp(yawCapLow, yawCapHigh, steerSpeedCurve);
+      car.yawRate = THREE.MathUtils.clamp(car.yawRate, -yawCap, yawCap);
+      if (velocity < 1) car.yawRate *= Math.exp(-12 * dt);
+      if (car.recoveryTimer > 0) car.yawRate *= Math.exp(-4.5 * dt);
+      car.angle += car.yawRate * dt;
+
+      const acceleratingStraight =
+        car.drifting && throttle > 0 && Math.abs(steer) <= 0.15;
+      let trajectoryGrip;
+      if (car.drifting) {
+        // 홀드 조향: 차체가 먼저 돌게 / 끌기: 궤적에 더 붙음
+        trajectoryGrip = counterSteering
+          ? 2.4
+          : activeDriftSteer
+            ? (boostDriftCombo ? 0.55 : 0.48)
+            : acceleratingStraight
+              ? 2.8
+              : boostDriftCombo
+                ? 1.05
+                : 0.75;
+      } else if (car.recoveryTimer > 0) {
+        const recoverT = 1 - car.recoveryTimer / 0.28;
+        trajectoryGrip = THREE.MathUtils.lerp(2.2, 9.2, recoverT);
+      } else {
+        trajectoryGrip = 10.5;
+      }
+      const trajectoryFollow = 1 - Math.exp(-trajectoryGrip * dt);
+      moveAngle += angleDelta(moveAngle, car.angle) * trajectoryFollow;
+
+      // 한계 슬립각: 홀드 조향 시 여유를 더 줌
+      const maxSlip = car.drifting
+        ? (activeDriftSteer
+          ? (boostDriftCombo ? 1.15 : 1.25)
+          : (boostDriftCombo ? 0.95 : 1.1))
+        : (car.recoveryTimer > 0 ? 0.35 : 0.12);
+      const bodyToMove = angleDelta(car.angle, moveAngle);
+      const absBodyToMove = Math.abs(bodyToMove);
+      if (absBodyToMove > maxSlip) {
+        const over = absBodyToMove - maxSlip;
+        const softPull = 1 - Math.exp(
+          -(activeDriftSteer ? 3.2 : 5 + over * 14) * dt
+        );
+        const limitAngle = car.angle + Math.sign(bodyToMove) * maxSlip;
+        moveAngle += angleDelta(moveAngle, limitAngle) * softPull;
+        // 홀드 조향 중에는 요 억제를 약하게
+        if (
+          Math.sign(car.yawRate) === Math.sign(bodyToMove) &&
+          !activeDriftSteer
+        ) {
+          car.yawRate *= Math.exp(-(4 + over * 8) * dt);
+        }
+      }
+
+      const moveForward = getForward(moveAngle);
+      car.vx = moveForward.x * velocity * direction;
+      car.vz = moveForward.z * velocity * direction;
+
+      // 톡톡이는 차체가 향한 쪽이 아니라 실제 드리프트 궤적을 따라 밀어준다.
+      // 짧은 힘을 감쇠시켜 키를 누를 때마다 속도가 튀지 않고 자연스럽게 붙는다.
+      if (mainBoosting && car.drifting && car.tokPulse > .01 && direction > 0) {
+        // 저속에서는 톡톡이 임펄스 억제 (튀어나감 방지)
+        const tokSpeedScale = THREE.MathUtils.clamp(velocity / 55, 0, 1);
+        const tokForce =
+          (12 + auxPower * 3.5) * car.tokPulse * tokSpeedScale * tokSpeedScale;
+        car.vx += moveForward.x * tokForce * dt;
+        car.vz += moveForward.z * tokForce * dt;
+      }
+
+      ({ x: fwdX, z: fwdZ } = getForward(car.angle));
+      rightX = Math.cos(car.angle);
+      rightZ = Math.sin(car.angle);
+      const updatedFwdSpeed = car.vx * fwdX + car.vz * fwdZ;
+      const updatedLateralSpeed = car.vx * rightX + car.vz * rightZ;
+      const slipDeg =
+        Math.abs(
+          Math.atan2(
+            updatedLateralSpeed,
+            Math.max(Math.abs(updatedFwdSpeed), .1)
+          )
+        ) * (180 / Math.PI);
+      const slipRatio =
+        Math.abs(updatedLateralSpeed) /
+        Math.max(Math.hypot(car.vx, car.vz), 1);
+
+      if (car.drifting) {
+        if (mainBoosting && direction > 0) {
+          // 부스터 드리프트: 각도별 차등
+          // 얕음 → 약한 가속 / 15~40° → 추가 가속 / 이후 → 감속
+          const aMin = XEngine.driftAngleMin;
+          const aMax = XEngine.driftAngleMax;
+          const decelStart = XEngine.boostDriftDecelStart;
+          let band = 0; // +1 추가가속 ~ -1 감속
+          if (slipDeg < aMin) {
+            band = THREE.MathUtils.lerp(0.15, 1, slipDeg / Math.max(aMin, 1));
+          } else if (slipDeg <= aMax) {
+            const t = (slipDeg - aMin) / Math.max(aMax - aMin, 1);
+            band = 0.75 + Math.sin(t * Math.PI) * 0.35;
+          } else if (slipDeg < decelStart) {
+            const t = (slipDeg - aMax) / Math.max(decelStart - aMax, 1);
+            band = THREE.MathUtils.lerp(0.75, 0, t);
+          } else {
+            const t = THREE.MathUtils.clamp(
+              (slipDeg - decelStart) / 30,
+              0,
+              1
+            );
+            band = THREE.MathUtils.lerp(0, -1, t * t);
+          }
+
+          car.tokTokiActive = slipDeg >= aMin && slipDeg <= aMax;
+
+          // 저속+큰 각도일수록 가속을 강하게 깎아 튀어나감 방지
+          const lowSpeedGate = THREE.MathUtils.smoothstep(
+            velocity,
+            35,
+            XEngine.baseTopSpeed * .5
+          );
+          const deepAngleCut = slipDeg > 32
+            ? THREE.MathUtils.clamp(1 - (slipDeg - 32) / 35, .08, 1)
+            : 1;
+          const popGuard = lowSpeedGate * deepAngleCut;
+
+          if (band >= 0) {
+            // 부스터 드리프트도 기본 감속을 유지 (얕은 각도에서도 속도 소모)
+            const baseDrag =
+              XEngine.boostDriftDragScale *
+              (.35 + slipRatio * slipRatio * 1.1) *
+              (1.15 - band * .35);
+            const coast = Math.exp(
+              -(baseDrag +
+                .04 * (1 - band * popGuard) +
+                (1 - popGuard) * .12) * dt
+            );
+            car.vx *= coast;
+            car.vz *= coast;
+            const accel =
+              ((XEngine.boostDriftAccelPeak * .4 + auxPower * 2.2) * band +
+                (car.tokTokiActive ? XEngine.tokTokiAccel * .14 : 0)) *
+              popGuard *
+              accelFalloff(speedRatio);
+            car.vx += moveForward.x * accel * dt;
+            car.vz += moveForward.z * accel * dt;
+          } else {
+            const decelT = Math.abs(band);
+            const dragRate =
+              XEngine.boostDriftDecelMax * 1.05 * decelT *
+              (.6 + slipRatio * slipRatio * 1.05) *
+              (1 - auxPower * .06);
+            const lowSpeedExtra = (1 - lowSpeedGate) * .5 * decelT;
+            const driftDrag = Math.exp(-(dragRate + lowSpeedExtra) * dt);
+            car.vx *= driftDrag;
+            car.vz *= driftDrag;
+          }
+        } else {
+          // 일반/순간부스터 드리프트 감속 강화
+          const driftDragRate = momentBoosting
+            ? .16 + slipRatio * slipRatio * .75
+            : .2 + slipRatio * slipRatio * 2.6;
+          const driftDrag = Math.exp(-driftDragRate * dt);
+          car.vx *= driftDrag;
+          car.vz *= driftDrag;
+          car.tokTokiActive = false;
+        }
+      }
+
+      // 논드리프트 코너링은 조향량과 속도에 비례해 속도를 잃는다.
+      if (!car.drifting && Math.abs(steer) > 0.08) {
+        const cornerSpeed = THREE.MathUtils.clamp(
+          Math.hypot(car.vx, car.vz) / 120,
+          0,
+          1
+        );
+        const cornerDrag = Math.exp(
+          -(0.18 + cornerSpeed * 0.32) * Math.abs(steer) * dt
+        );
+        car.vx *= cornerDrag;
+        car.vz *= cornerDrag;
+      }
+
+      // 평지에는 지형 감속이 없고, 입력을 놓았을 때만 약한 구름 저항 적용.
+      if (throttle === 0 && !car.boosting) {
+        const rolling = Math.exp(-(car.drifting ? 0.32 : 0.34) * dt);
+        car.vx *= rolling;
+        car.vz *= rolling;
+      }
+
+      velocity = Math.hypot(car.vx, car.vz);
+      if (velocity > maxSpeed) {
+        const scale = maxSpeed / velocity;
+        car.vx *= scale;
+        car.vz *= scale;
+        velocity = maxSpeed;
+      }
+      if (throttle === 0 && !car.boosting && velocity < 0.35) {
+        car.vx = 0;
+        car.vz = 0;
+        velocity = 0;
+      }
+
+      forwardSpeed = car.vx * fwdX + car.vz * fwdZ;
+      car.speed = velocity * (forwardSpeed < 0 ? -1 : 1);
+      car.driveState = car.drifting || car.driftMode
+        ? VehicleState.Drift
+        : VehicleState.Grip;
+      // tokTokiActive는 부스터 드리프트 각도 밴드에서 이미 설정
+      if (!mainBoosting || !car.drifting) car.tokTokiActive = false;
+      syncVehicleState();
+
+      // 드리프트 각도와 속도에 비례해 게이지 충전.
+      if (car.drifting && car.boostStock < 2) {
+        const slip = Math.abs(car.vx * rightX + car.vz * rightZ);
+        car.boost += (28 + slip * 0.72 + velocity * 0.12) * dt;
+        if (car.boost >= 100) {
+          car.boostStock++;
+          car.boost = 0;
+        }
+      }
+
+      car.x += car.vx * dt;
+      car.z += car.vz * dt;
+      resolveTrackCollision();
+
+      if (Math.abs(car.x) > TRACK.outer + 80 || Math.abs(car.z) > TRACK.outer + 80) {
+        resetCar();
+      }
+
+      car.steerVisual = THREE.MathUtils.lerp(
+        car.steerVisual,
+        car.drifting ? driftControl : car.steeringInput,
+        1 - Math.exp(-22 * dt)
+      );
+      car.mesh.position.set(car.x, .2 + car.y, car.z);
+      // 모델 앞면(-Z)이 getForward()와 일치하도록
+      car.mesh.rotation.y = Math.PI - car.angle;
+      car.mesh.rotation.z = -car.steerVisual * (car.drifting ? .12 : .05);
+      setFlames(car.boosting, auxiliaryBoosting ? 1.35 : 1);
+    }
+
+    function updateLaps() {
+      // 자유 주행 모드에서는 랩 체크를 사용하지 않는다.
+    }
+
+    function updateCamera(dt) {
+      // Cinemachine Body: Transposer — Lock To Target With World Up
+      const { x: fwdX, z: fwdZ } = getForward(car.angle);
+      const rightX = Math.cos(car.angle);
+      const rightZ = Math.sin(car.angle);
+      const fo = VisualConfig.followOffset;
+      const to = VisualConfig.trackedObjectOffset;
+      const carY = .2 + car.y;
+
+      const idealPos = new THREE.Vector3(
+        car.x + rightX * fo.x + fwdX * fo.z,
+        carY + fo.y,
+        car.z + rightZ * fo.x + fwdZ * fo.z
+      );
+      const idealLook = new THREE.Vector3(
+        car.x + rightX * to.x + fwdX * to.z,
+        carY + to.y,
+        car.z + rightZ * to.x + fwdZ * to.z
+      );
+
+      const posT = 1 - Math.exp(-VisualConfig.cameraFollowDamping * dt);
+      const lookT = 1 - Math.exp(-VisualConfig.cameraLookDamping * dt);
+      camPos.lerp(idealPos, posT);
+      camLook.lerp(idealLook, lookT);
+      camera.position.copy(camPos);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(camLook);
+
+      const isBoosterActive = !!(car.boostPhase || car.momentBoostTimer > 0);
+      let targetFOV = isBoosterActive
+        ? VisualConfig.boostFOV
+        : VisualConfig.normalFOV;
+      if (kartVisual.fovPunch > 0) {
+        targetFOV += kartVisual.fovPunch * 4;
+      }
+      camera.fov = THREE.MathUtils.lerp(
+        camera.fov,
+        targetFOV,
+        Math.min(1, dt * VisualConfig.fovChangeSpeed)
+      );
+      camera.updateProjectionMatrix();
+    }
+
+    function formatTime(ms) {
+      const min = Math.floor(ms / 60000);
+      const sec = Math.floor((ms % 60000) / 1000);
+      const milli = Math.floor(ms % 1000);
+      return String(min).padStart(2, "0") + ":" + String(sec).padStart(2, "0") + "." + String(milli).padStart(3, "0");
+    }
+
+    function showMessage(title, sub = "", seconds = .8) {
+      document.getElementById("message-title").textContent = title;
+      document.getElementById("message-sub").textContent = sub;
+      document.getElementById("message").classList.add("on");
+      messageTimer = seconds;
+    }
+
+    function updateHud(dt) {
+      document.getElementById("speed").textContent = Math.round(Math.abs(car.speed));
+      document.getElementById("boost-fill").style.width = car.boost.toFixed(1) + "%";
+      document.getElementById("boost-value").textContent =
+        Math.floor(car.boost) + "% · BOOST " + car.boostStock + "/2";
+      const driftCallout = document.getElementById("drift-callout");
+      driftCallout.classList.toggle(
+        "on",
+        car.driftMode || car.drifting || car.momentBoostReady > 0 ||
+          car.boostPhase || car.tokTokiActive
+      );
+      let boostLabel = "SHIFT · DRIFT TOGGLE";
+      if (car.tokTokiActive) {
+        boostLabel = "X · 톡톡이";
+      } else if (car.boostPhase === VehicleState.Boost_Phase2_Dual) {
+        boostLabel =
+          "DUAL · " + car.boostTimer.toFixed(1) + "s";
+      } else if (car.boostPhase === VehicleState.Boost_Phase1) {
+        const toDual = Math.max(
+          0,
+          XEngine.dualBoostTriggerTime - car.boostElapsed
+        );
+        boostLabel = "BOOST · DUAL " + toDual.toFixed(1) + "s";
+      } else if (car.momentBoostReady > 0) {
+        boostLabel = "↑ · 순간부스터";
+      } else if (car.driftMode || car.drifting) {
+        boostLabel = "DRIFT MODE · ON";
+      }
+      driftCallout.textContent = boostLabel;
+      if (started) {
+        const elapsed = finished ? 0 : Math.max(0, performance.now() - raceStart);
+        if (!finished) document.getElementById("time").textContent = formatTime(elapsed);
+        document.getElementById("best").textContent = Number.isFinite(bestLap) ? formatTime(bestLap) : "--:--.---";
+      }
+      if (messageTimer > 0 && messageTimer < 900) {
+        messageTimer -= dt;
+        if (messageTimer <= 0) document.getElementById("message").classList.remove("on");
+      }
+    }
+
+    function startRace() {
+      document.getElementById("menu").classList.add("hidden");
+      document.getElementById("message").classList.remove("on");
+      Object.assign(car, {
+        x: 0, z: TRACK.half, y: XEngine.groundY, vy: 0, isGrounded: true,
+        pitch: 0, roll: 0, angle: Math.PI / 2,
+        vx: 0, vz: 0, speed: 0, boost: 0,
+        boostStock: 0, boostTimer: 0, boostElapsed: 0, boostLaunchTimer: 0,
+        boostSpeedRamp: 0, boostEntrySpeed: 0,
+        boostPhase: null,
+        driveState: VehicleState.Grip,
+        vehicleState: VehicleState.Grip,
+        auxBoostTriggered: false, auxBoostActive: false, auxBoostPower: 0,
+        dualArmed: true,
+        boosting: false, drifting: false, driftMode: false,
+        driftSteer: 0, driftTime: 0, driftKickTimer: 0,
+        driftPhase: "normal", driftPhaseTime: 0, driftCharge: 0, exitThrust: 0,
+        counterSteerTime: 0, overDriftTime: 0,
+        straightExitTime: 0, recoveryTimer: 0, gripBlend: 1,
+        snapTimer: 0, snapTargetAngle: 0, isShortDrift: false, slipTimer: 0,
+        exitStartYawRate: 0, exitStartLateralGrip: XEngine.lateralGripDrift,
+        exitAlignVel: 0, traction: XEngine.gripTraction,
+        escapeBoostTimer: 0, escapeBoostBudget: 0, escapeBoostRate: 0,
+        yawRate: 0, yawAccel: 0, steeringInput: 0, steerVel: 0,
+        tokTokiActive: false,
+      tokTapQueued: 0, tokCooldown: 0, tokPulse: 0,
+        momentBoostReady: 0, momentBoostTimer: 0
+      });
+      setFlames(false);
+      clearBoostRings();
+      clearSkidMarks();
+      camPos.set(
+        VisualConfig.followOffset.z,
+        VisualConfig.followOffset.y,
+        TRACK.half
+      );
+      camLook.set(0, VisualConfig.trackedObjectOffset.y, TRACK.half);
+      camera.fov = VisualConfig.normalFOV;
+      camera.position.copy(camPos);
+      camera.lookAt(camLook);
+      currentLap = 1;
+      checkpoint = 0;
+      bestLap = Infinity;
+      started = true;
+      active = false;
+      finished = false;
+      document.getElementById("best").textContent = "--:--.---";
+      document.getElementById("time").textContent = "00:00.000";
+
+      let count = 3;
+      showMessage("3", "", .82);
+      const timer = setInterval(() => {
+        count--;
+        if (count > 0) showMessage(String(count), "", .82);
+        else {
+          clearInterval(timer);
+          showMessage("GO", "SHIFT 드리프트 토글", .9);
+          raceStart = performance.now();
+          lapStart = raceStart;
+          active = true;
+        }
+      }, 900);
+    }
+
+    window.addEventListener("keydown", event => {
+      keys[event.code] = true;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight"].includes(event.code)) {
+        event.preventDefault();
+      }
+      if ((event.code === "ControlLeft" || event.code === "ControlRight") && !event.repeat) {
+        useBoost();
+      }
+      if ((event.code === "ShiftLeft" || event.code === "ShiftRight") && !event.repeat) {
+        toggleDriftMode();
+      }
+      if ((event.code === "ArrowLeft" || event.code === "ArrowRight") && !event.repeat) {
+        const dir = event.code === "ArrowRight" ? 1 : -1;
+        if (car.drifting && Math.sign(car.driftSteer) === dir) {
+          car.tokTapQueued = dir;
+        }
+      }
+      if (event.code === "ArrowUp" && !event.repeat) {
+        useMomentBoost();
+      }
+      if (event.code === "KeyR" && started) resetCar();
+    });
+    window.addEventListener("keyup", event => {
+      keys[event.code] = false;
+    });
+    window.addEventListener("blur", () => {
+      Object.keys(keys).forEach(key => { keys[key] = false; });
+    });
+    document.getElementById("start").addEventListener("click", startRace);
+
+    function resize() {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    }
+    window.addEventListener("resize", resize);
+
+    buildTrack();
+    buildSkidMarks();
+    buildCar();
+    resize();
+    resetCar();
+    car.mesh.position.set(car.x, .2, car.z);
+    car.mesh.rotation.y = Math.PI - car.angle;
+    camera.position.copy(camPos);
+    camera.lookAt(camLook);
+
+    function loop() {
+      requestAnimationFrame(loop);
+      const dt = Math.min(clock.getDelta(), .04);
+      updatePhysicsKart(dt);
+      updateCarFx(dt);
+      updateSkidMarks();
+      updateLaps();
+      updateCamera(dt);
+      updateHud(dt);
+      renderer.render(scene, camera);
+    }
+    loop();
+  </script>
+</body>
+</html>
